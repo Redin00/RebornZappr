@@ -57,9 +57,30 @@ export default class VirtualizedList {
     }
 
     totalHeight() {
+        if (this.items.length === 0) return 0;
         return (
             this.itemOffsets[this.items.length - 1] + this.itemHeights[this.itemHeights.length - 1]
         );
+    }
+
+    setItems(items, itemHeights) {
+        this.items = items;
+        this.itemHeights = itemHeights;
+        this.itemOffsets = [];
+        this.visibleItems = {};
+        this.startIndex = null;
+        this.endIndex = null;
+
+        Array.from(this.container.children)
+            .filter((child) => child !== this.topSpacer && child !== this.bottomSpacer && !child.classList.contains(this.manualClassName))
+            .forEach((child) => this.container.removeChild(child));
+
+        this.initializeOffsets();
+        this.container.scrollTop = 0;
+        this.topSpacer.style.height = "0px";
+        this.bottomSpacer.style.height = `${this.totalHeight()}px`;
+        this.bottomSpacer.style.display = this.items.length === 0 ? "none" : "block";
+        this.render();
     }
 
     findStartIndex(scrollTop) {
@@ -84,6 +105,11 @@ export default class VirtualizedList {
     }
 
     render() {
+        if (this.items.length === 0) {
+            this.topSpacer.style.height = "0px";
+            this.bottomSpacer.style.display = "none";
+            return;
+        }
         const scrollTop = this.container.scrollTop;
         const viewportHeight = this.container.offsetHeight;
 

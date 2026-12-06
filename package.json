@@ -25,7 +25,9 @@
     "dev": "vite dev",
     "update-channels": "python3 scripts/update_channels_from_iptv.py",
     "update-channels:check": "python3 scripts/update_channels_from_iptv.py --check-streams",
-    "update-channels:dry": "python3 scripts/update_channels_from_iptv.py --dry-run"
+    "update-channels:dry": "python3 scripts/update_channels_from_iptv.py --dry-run",
+    "fetch-iptv-org": "python3 scripts/fetch_iptv_org.py",
+    "fetch-iptv-org:check": "python3 scripts/fetch_iptv_org.py --check-streams"
   },
   "dependencies": {
     "@fontsource/ibm-plex-mono": "^5.0.8",

@@ -3,9 +3,13 @@ export default {
         languageName: "Italiano",
         language: "Lingua",
         country: "Nazione",
+        countryFilterLabel: "Paese",
         region: "Regione",
+        noRegion: "Nessuna (solo canali nazionali)",
         loading: "Caricamento...",
         mainSource: "DTT",
+        iptvOrgSource: "IPTV-org",
+        noChannelsFound: "Nessun canale disponibile per questo paese.",
         previousSource: "Sorgente precedente",
         nextSource: "Sorgente successiva",
         epgExit: "Esci",
@@ -72,15 +76,20 @@ export default {
         newsURL: "https://mastodon.uno/@zappr.rss",
         epgLoading: "L'EPG sarà disponibile a breve",
         unreportableErrorDASHiOS: "Molto probabilmente il tuo dispositivo non supporta lo streaming di questo canale. Prova su un altro dispositivo.",
-        unreportableErrorFAST: "I link di questi canali vengono aggiornati automaticamente ogni giorno. Riprova più tardi o tra 24 ore."
+        unreportableErrorFAST: "I link di questi canali vengono aggiornati automaticamente ogni giorno. Riprova più tardi o tra 24 ore.",
+        unreportableErrorIPTV: "Questo canale proviene da iptv-org. Lo stream potrebbe essere offline, geobloccato o non compatibile con il browser."
     },
     en: {
         languageName: "English",
         language: "Language",
         country: "Country",
+        countryFilterLabel: "Country",
         region: "Region",
+        noRegion: "None (national channels only)",
         loading: "Loading...",
         mainSource: "Freeview",
+        iptvOrgSource: "IPTV-org",
+        noChannelsFound: "No channels available for this country.",
         previousSource: "Previous source",
         nextSource: "Next source",
         epgExit: "Exit",
@@ -139,6 +148,7 @@ export default {
         newsURL: "https://mastodon.uno/@zappr.rss",
         epgLoading: "EPG will be available shortly",
         unreportableErrorDASHiOS: "Your device most likely doesn't support this type of livestream. Try on another device.",
-        unreportableErrorFAST: "The links of these channels' livestreams are automatically updated every day. Try again later or in 24 hours."
+        unreportableErrorFAST: "The links of these channels' livestreams are automatically updated every day. Try again later or in 24 hours.",
+        unreportableErrorIPTV: "This channel is sourced from iptv-org. The stream may be offline, geo-blocked, or incompatible with browser playback."
     }
 }

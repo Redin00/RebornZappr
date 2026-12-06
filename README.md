@@ -1,88 +1,87 @@
 <div align="center">
-    <a href="README-en.md">English</a> | <b>Italiano</b>
+    <b>English</b> | <a href="README-it.md">Italiano</a>
 </div>
 
-> [!IMPORTANT]
-> ### ⚠️ Avviso: Fork di Zappr
-> **RebornZappr** è un fork di [Zappr](https://github.com/ZapprTV/Zappr) che mira a reintegrare e mantenere accessibili tutti i canali (compresi Rai, Mediaset e altri) che non sono più disponibili nella versione originale.
-
-> [!TIP]
-> ### 🔄 Aggiornamento Canali da IPTV
-> Il progetto include uno script automatico ([`scripts/update_channels_from_iptv.py`](scripts/update_channels_from_iptv.py)) per estrarre e verificare gli stream più recenti, gestire licenze DRM (ClearKey, Widevine) ed EPG da playlist IPTV:
-> ```bash
-> # Aggiorna i canali con verifica live dei flussi (consigliato):
-> npm run update-channels:check
->
-> # Oppure anteprima senza modifiche (dry-run):
-> npm run update-channels:dry
-> ```
-
-> [!NOTE]
-> ### 🚀 Hosting Gratuito su Render.com & Keep-Alive
-> Puoi deployare RebornZappr gratuitamente come **Web Service** su [Render.com](https://render.com):
-> - **Build Command**: `npm install && npm run build`
-> - **Start Command**: `npm run dev -- --host 0.0.0.0 --port $PORT` (oppure `npx vite preview --host 0.0.0.0 --port $PORT`)
-> 
-> ⏱️ **Consiglio per il piano gratuito**: I servizi gratuiti di Render vanno in modalità stand-by dopo 15 minuti di inattività. Per mantenerlo sempre attivo ed evitare il tempo di riavvio (cold start), puoi configurare un **cron-job / ping gratuito** (ad esempio tramite [cron-job.org](https://cron-job.org) o [UptimeRobot](https://uptimerobot.com)) che invii una richiesta HTTP GET all'URL del tuo sito ogni 10-14 minuti.
-
-<div align="center"><b>Questa è la repo del frontend di RebornZappr. Per le liste dei canali e i loghi vedere la cartella locale <a href="channels/">channels/</a> o <a href="https://github.com/Redin00/RebornZappr/tree/main/channels/">ZapprTV/channels</a>.</b></div>
-<br><br>
-<div align="center">
-    <picture>
-        <source media="(prefers-color-scheme: dark)" srcset="readme-assets/logo-dark.svg" />
-        <source media="(prefers-color-scheme: light)" srcset="readme-assets/logo-light.svg" />
-        <img alt="Zappr" src="readme-assets/logo-light.svg" width="50%" />
-    </picture>
-    <br>
-    <b><i>Guarda facilmente il digitale terrestre, nazionale e locale.</i></b>
-</div>
 <br>
-<video src="https://github.com/user-attachments/assets/4b3f3346-2d0a-4d5c-8ca8-8c5fa108715d"></video>
-<h1 align="center">🎉 Provalo subito su <a href="https://zappr.stream">zappr.stream</a>! 🎉</h1>
 
-### _[Salta alle informazioni sullo sviluppo](#informazioni-sullo-sviluppo-locale)_
+<div align="center">
+    <h1>📺 RebornZappr (a fork of <a href="https://github.com/ZapprTV/Zappr">Zappr</a>)</h1>
+    <b><i>Watch free-to-air TV and worldwide IPTV channels directly in your browser — fast, static, and zero configuration.</i></b>
+</div>
 
-Con Zappr, puoi vedere facilmente il digitale terrestre, nazionale e della tua regione, gratuitamente e senza dover configurare niente! Non serve più andare a rintracciare liste e client IPTV fino a trovare qualcosa che funziona *abbastanza* bene - adesso guardare la TV in streaming è **facile**!
+<br>
 
-- 🗃 **Tutto ben organizzato** - Tutti i canali hanno la stessa numerazione che hanno sul digitale terrestre, sono tutti in ordine e hanno il proprio logo vicino.
-- 📍 **Non solo canali nazionali** - Zappr ti permette di vedere i canali della tua regione con un click: basta selezionare la tua regione nelle impostazioni e i canali locali verranno aggiunti all'elenco.
-- 📲 **E neanche solo i canali più famosi!** - Se un canale TV ha uno streaming ed è visibile tramite il digitale terrestre, è su Zappr. Non sono presenti solo i canali principali o i più guardati - su Zappr c'è tutto. Anche i canali visibili solo tramite HbbTV.
-- 📻 **Non solo TV, ma anche radio** - Su Zappr puoi anche ascoltare le varie radio presenti sul digitale terrestre. 
-- 🌐 **Non solo i soliti tipi di streaming** - Visto che Zappr è una web app e non si basa su un media player tradizionale, sono visibili anche alcuni canali non visibili sulla maggior parte dei client IPTV, come quelli protetti da DRM, quelli trasmessi su Twitch, YouTube, ecc.
-- ⚡️ **Inoltre, è tutto veloce...** - Zappr carica i canali molto più velocemente che su molti client IPTV, e ha una navigazione reattiva e scattante. Non serve neanche usare il mouse per fare zapping: puoi usare i tasti `PageDown` e `PageUp` per andare avanti o indietro di un canale, oppure puoi scrivere la numerazione di un canale e poi premere `Invio` per raggiungerlo rapidamente.
-- 🧑‍💻️ **...e facile da estendere!** - Il 100% del codice di Zappr è open source, e contribuire è facile, soprattutto per quanto riguarda le liste dei canali: sono tutte in formato JSON e documentate da un JSON Schema.
+**RebornZappr** is a lightweight, static web app for watching live TV and radio channels in your browser. It combines curated national/regional channel lists (such as Italian DTT and UK Freeview) with **13,500+ channels across 190 countries** scraped from [iptv-org](https://github.com/iptv-org) and [Free-TV/IPTV](https://github.com/Free-TV/IPTV).
 
-Se vuoi usare subito Zappr, è già pronto all'uso su [zappr.stream](https://zappr.stream). Se invece vuoi lavorarci sopra...
+---
 
-# Informazioni sullo sviluppo locale
-## Prepara l'ambiente di sviluppo
-1. Clona la repo: `git clone https://github.com/ZapprTV/Zappr`
-2. Installa le dipendenze: `npm install` (o `pnpm install`)
-3. Modifica il file `public/config.json` se necessario
+## ✨ Features
 
-Il file `public/config.json` è il file dove, oltre agli URL delle API, sono anche presenti gli URL delle liste dei canali e ai loghi. Di default sono presenti quelli hostati da Zappr (`channels.zappr.stream`), ma se ti serve utilizzare una copia locale, clona la repo relativa:
+- 🌍 **Filter by Country** — Instantly switch between 190 countries from the top country bar. Only the selected country's compact JSON file is fetched, keeping the site fast and 100% static.
+- 🗃 **Organized & Searchable** — Channels include logos, HD/UHD/Radio/18+ badges, instant search, and virtualized scrolling so even countries with 1,700+ channels stay smooth.
+- 📍 **National & Regional Channels** — Supports regional channel lists (e.g., Italian DTT regions) and EPG where available.
+- 🌐 **Multi-Format Playback** — Plays HLS (`.m3u8`), DASH (`.mpd`), ClearKey/Widevine DRM, direct streams, Twitch, and YouTube embeds in-browser.
+- ⚡️ **Keyboard Zapping** — Use `PageUp` / `PageDown` to zap between channels, or type a channel's LCN number and press `Enter`.
 
-`git clone https://github.com/ZapprTV/channels`
+---
 
-E poi modifica `public/config.json` per farlo puntare alla tua versione locale:
-```json
-    "channels": {
-        "host": "/channels"
-    },
-    [...]
-    "logos": {
-        "host": "/channels/logos",
-        [...]
-    },
+## 🔄 Updating Channel Lists
+
+The repo includes two Python scripts (using only the Python 3 standard library):
+
+### 1. Worldwide Channels (`iptv-org` + `Free-TV/IPTV`)
+Generates compact, per-country static JSON files under `channels/iptv/` and an index at `channels/iptv/countries.json`:
+
+```bash
+# Fetch all countries from iptv-org + Free-TV/IPTV
+npm run fetch-iptv-org
+
+# Fetch with concurrent live stream health checks
+npm run fetch-iptv-org:check
+
+# Optional: fetch only specific countries
+python3 scripts/fetch_iptv_org.py --countries it,us,uk,fr,de
 ```
 
-## Passaggi successivi
-Se vuoi solo avviare un server locale per motivi di test, esegui `npm run dev` (o `pnpm run dev`).
+### 2. Italian DTT Updater
+Updates `channels/it/dtt/national.json` from an IPTV M3U playlist (streams, DRM licenses, and EPG):
 
-Se invece vuoi eseguire una build, che verrà poi posizionata nella cartella `dist/`, esegui `npm run build` (o `pnpm run build`).
-- La build userà la stessa configurazione che hai specificato in `config.json`, e di default includerà solo i file del frontend nella cartella della build. Se vuoi includere anche i file delle liste dei canali e dei loghi, aggiungi l'argomento da riga di comando `--bundleChannels`.
-    - `--bundleChannels` di default scarica le liste dei canali e i loghi da `https://github.com/ZapprTV/channels`, ma se vuoi che le scarichi da un'altra repo Git oppure che le copi da una cartella locale, specifica il nome della cartella / l'URL della repo Git **(con .git alla fine)** nell'argomento `--channelsURL`.
-        - Per esempio, `--channelsURL=Canali` copierà la cartella locale `Canali` e la inserirà nella build, mentre `--channelsURL=https://github.com/Utente123/Canali.git` clonerà la repo GitHub `Utente123/Canali` e la inserirà nella build.
-    - **IMPORTANTE**: Per specificare gli argomenti da riga di comando con NPM bisogna scrivere `--` prima dei vari argomenti.
-        - Quindi, per esempio, invece di scrivere `npm run build --bundleChannels` serve scrivere `npm run build -- --bundleChannels`.
-        - **Questo problema non si presenta con PNPM.** Se stai usando PNPM va bene anche, per esempio, `pnpm run build --bundleChannels`.
+```bash
+# Update with live stream verification (recommended)
+npm run update-channels:check
+
+# Preview changes without modifying files
+npm run update-channels:dry
+```
+
+---
+
+## 🛠️ Local Development & Static Build
+
+### Prerequisites
+- Node.js & npm
+- Python 3 (only needed when running the channel scraper scripts)
+
+### Run locally
+```bash
+git clone https://github.com/Redin00/RebornZappr.git
+cd RebornZappr
+npm install
+npm run dev
+```
+The dev server starts at `http://localhost:10000`.
+
+### Build for static hosting
+```bash
+npm run build
+```
+This builds the frontend into `dist/` and copies `channels/` (including `channels/iptv/`) into `dist/channels/`. You can preview `dist/` locally with:
+```bash
+npx vite preview --host 0.0.0.0 --port 4173
+```
+Or deploy `dist/` directly to any static host (GitHub Pages, Cloudflare Pages, Netlify, Vercel, Nginx, etc.).
+
+### Deploying on Render.com (Web Service)
+- **Build Command**: `npm install && npm run build`
+- **Start Command**: `npx vite preview --host 0.0.0.0 --port $PORT`
+- **Free Tier Tip**: Render free instances spin down after 15 minutes of inactivity. You can set up a free ping/cron job (e.g., [cron-job.org](https://cron-job.org) or [UptimeRobot](https://uptimerobot.com)) to send an HTTP GET request every 10–14 minutes.

@@ -6,7 +6,15 @@ import { merge } from "lodash";
 import "videojs-contrib-eme";
 import VirtualList from "./virtualizedlist";
 import locales from "./locales";
-import countries from "./countries";
+import curatedCountries from "./countries";
+
+const DEFAULT_LOGO = "/assets/icons/favicon.svg";
+const escapeHTML = (str = "") => String(str)
+    .replaceAll("&", "&amp;")
+    .replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;")
+    .replaceAll('"', "&quot;")
+    .replaceAll("'", "&#39;");
 
 let ipLocation = await fetch("https://zappr.stream/cdn-cgi/trace", { signal: AbortSignal.timeout(3000) })
     .then(response => {
@@ -15,93 +23,10 @@ let ipLocation = await fetch("https://zappr.stream/cdn-cgi/trace", { signal: Abo
     })
     .then(trace => {
         const line = trace.split("\n").find(el => el.startsWith("loc="));
-        return line ? line.split("=")[1].toLowerCase() : "xx";
+        const code = line ? line.split("=")[1].toLowerCase() : "xx";
+        return code === "gb" ? "uk" : code;
     })
     .catch(() => "xx");
-
-const isFirstVisit = JSON.stringify(localStorage) === "{}";
-const getCountry = () => {
-    if (!countries[ipLocation]) {
-        localStorage.setItem("country", "it");
-        return "it";
-    };
-    if (countries[ipLocation].nationalBase) localStorage.setItem("region", Object.keys(countries[ipLocation].regions[Object.keys(countries[ipLocation].regions)[0]])[0]);
-    if (ipLocation && !localStorage.getItem("country")) {
-        localStorage.setItem("country", ipLocation);
-        return ipLocation;
-    } else return localStorage.getItem("country") || Object.keys(countries)[0];
-};
-const getLanguage = () => {
-    if (new URLSearchParams(location.search).get("androidtv") != null) return "it";
-    return localStorage.getItem("language") || (navigator.language || "en").split("-")[0];
-};
-
-let selectedCountry = getCountry();
-if (!countries[selectedCountry]) {
-    localStorage.setItem("country", "it");
-    selectedCountry = "it";
-};
-let selectedLanguage = getLanguage();
-try {
-    if (!Object.keys(Object.assign({}, ...Object.keys(countries[selectedCountry].regions).map(group => countries[selectedCountry].regions[group]))).includes(localStorage.getItem("region"))) localStorage.removeItem("region");
-} catch {
-    localStorage.removeItem("region");
-};
-let selectedRegion = localStorage.getItem("region");
-let language = selectedLanguage in locales ? selectedLanguage : "en";
-let locale = locales[language];
-
-const languageDropdown = document.querySelector("#language");
-Object.keys(locales).forEach(lang => {
-    languageDropdown.insertAdjacentHTML("beforeend", `<option value="${lang}" ${lang === selectedLanguage ? "selected" : ""}>${locales[lang].languageName}</option>`);
-});
-
-const countryDropdown = document.querySelector("#country");
-Object.entries(countries).forEach(([country, value]) => {
-    countryDropdown.insertAdjacentHTML("beforeend", `<option value="${country}" ${country === selectedCountry ? "selected" : ""}>${value.name}</option>`);
-});
-
-languageDropdown.addEventListener("change", e => {
-    localStorage.setItem("language", e.target.value);
-    locale = locales[e.target.value];
-    languageDropdown.querySelector("[selected]").removeAttribute("selected");
-    languageDropdown.querySelector(`option[value="${e.target.value}"]`).setAttribute("selected", "");
-    document.querySelectorAll("[data-translation-id], [data-translation-hide]").forEach(el => {
-        if (!el.dataset.translationHide) {
-            if (el.dataset.translationTarget) el.setAttribute(el.dataset.translationTarget, locale[el.dataset.translationId])
-                else el.innerHTML = locale[el.dataset.translationId];
-        } else {
-            let languages = el.dataset.translationHide.split(", ");
-            if (languages.includes(language)) el.remove();
-        };
-    });
-});
-if (!countries[selectedCountry].nationalBase) document.querySelector("#region").insertAdjacentHTML("beforeend", `<option value="national">Nessuna (solo canali nazionali)</option>`)
-document.querySelector("#region").insertAdjacentHTML("beforeend", Object.keys(countries[selectedCountry].regions).map(group => `<optgroup label="${group}">
-    ${Object.keys(countries[selectedCountry].regions[group]).map(region => `<option value="${region}" ${region === selectedRegion ? "selected" : ""}>${countries[selectedCountry].regions[group][region]}</option>`)}
-</optgroup>`));
-countryDropdown.addEventListener("change", e => {
-    localStorage.setItem("country", e.target.value);
-    document.querySelector("#region").innerHTML = "";
-    countryDropdown.querySelector("[selected]").removeAttribute("selected");
-    countryDropdown.querySelector(`option[value="${e.target.value}"]`).setAttribute("selected", "");
-    if (!countries[e.target.value].nationalBase) document.querySelector("#region").insertAdjacentHTML("beforeend", `<option value="national">Nessuna (solo canali nazionali)</option>`)
-    document.querySelector("#region").insertAdjacentHTML("beforeend", Object.keys(countries[e.target.value].regions).map(group => `<optgroup label="${group}">
-        ${Object.keys(countries[e.target.value].regions[group]).map(region => `<option value="${region}" ${e.target.value === selectedCountry && region === selectedRegion ? "selected" : ""}>${countries[e.target.value].regions[group][region]}</option>`)}
-    </optgroup>`));
-    updateSelectWidth(document.querySelector("#region"));
-    document.querySelector("#save-and-reload").removeAttribute("hidden");
-    localStorage.setItem("region", document.querySelector("#region").value);
-});
-document.querySelectorAll("[data-translation-id], [data-translation-hide]").forEach(el => {
-    if (!el.dataset.translationHide) {
-        if (el.dataset.translationTarget) el.setAttribute(el.dataset.translationTarget, locale[el.dataset.translationId])
-            else el.innerHTML = locale[el.dataset.translationId];
-    } else {
-        let languages = el.dataset.translationHide.split(", ");
-        if (languages.includes(language)) el.remove();
-    };
-});
 
 await fetch("/config.json")
     .then(response => response.json())
@@ -136,6 +61,161 @@ await fetch("/config.json")
             }
         };
     });
+
+const iptvCountriesIndex = await fetch(`${zappr.config.channels.host}/iptv/countries.json`)
+    .then(response => response.ok ? response.json() : {})
+    .catch(() => ({}));
+
+const countries = {};
+for (const [code, meta] of Object.entries(curatedCountries)) {
+    countries[code] = { ...meta, hasIptv: Boolean(iptvCountriesIndex[code]) };
+}
+for (const [code, meta] of Object.entries(iptvCountriesIndex)) {
+    if (countries[code]) {
+        countries[code].iptvCount = meta.count;
+        if (!countries[code].flag && meta.flag) countries[code].flag = meta.flag;
+    } else {
+        countries[code] = {
+            name: meta.name,
+            flag: meta.flag || "",
+            iptvCount: meta.count,
+            hasIptv: true,
+            nationalBase: false,
+            regions: {}
+        };
+    }
+}
+
+const sortedCountryEntries = Object.entries(countries).sort((a, b) =>
+    a[1].name.localeCompare(b[1].name)
+);
+
+const isFirstVisit = JSON.stringify(localStorage) === "{}";
+const getCountry = () => {
+    const saved = localStorage.getItem("country");
+    if (saved && countries[saved]) {
+        return saved;
+    }
+    if (ipLocation !== "xx" && countries[ipLocation]) {
+        if (countries[ipLocation].nationalBase && countries[ipLocation].regions) {
+            const firstGroup = Object.keys(countries[ipLocation].regions)[0];
+            if (firstGroup) localStorage.setItem("region", Object.keys(countries[ipLocation].regions[firstGroup])[0]);
+        }
+        localStorage.setItem("country", ipLocation);
+        return ipLocation;
+    }
+    const fallback = countries["it"] ? "it" : Object.keys(countries)[0];
+    localStorage.setItem("country", fallback);
+    return fallback;
+};
+const getLanguage = () => {
+    if (new URLSearchParams(location.search).get("androidtv") != null) return "it";
+    return localStorage.getItem("language") || (navigator.language || "en").split("-")[0];
+};
+
+let selectedCountry = getCountry();
+if (!countries[selectedCountry]) {
+    selectedCountry = countries["it"] ? "it" : Object.keys(countries)[0];
+    localStorage.setItem("country", selectedCountry);
+}
+let selectedLanguage = getLanguage();
+try {
+    const regionGroups = countries[selectedCountry].regions || {};
+    if (!Object.keys(Object.assign({}, ...Object.keys(regionGroups).map(group => regionGroups[group]))).includes(localStorage.getItem("region"))) {
+        localStorage.removeItem("region");
+    }
+} catch {
+    localStorage.removeItem("region");
+};
+let selectedRegion = localStorage.getItem("region");
+let language = selectedLanguage in locales ? selectedLanguage : "en";
+let locale = locales[language];
+
+const languageDropdown = document.querySelector("#language");
+Object.keys(locales).forEach(lang => {
+    languageDropdown.insertAdjacentHTML("beforeend", `<option value="${lang}" ${lang === selectedLanguage ? "selected" : ""}>${locales[lang].languageName}</option>`);
+});
+
+const countryDropdown = document.querySelector("#country");
+const countryFilterDropdown = document.querySelector("#country-filter");
+sortedCountryEntries.forEach(([country, value]) => {
+    const label = `${value.flag ? `${value.flag} ` : ""}${value.name}`;
+    const filterLabel = value.iptvCount && !value.location ? `${label} (${value.iptvCount})` : label;
+    countryDropdown.insertAdjacentHTML("beforeend", `<option value="${country}" ${country === selectedCountry ? "selected" : ""}>${escapeHTML(label)}</option>`);
+    countryFilterDropdown.insertAdjacentHTML("beforeend", `<option value="${country}" ${country === selectedCountry ? "selected" : ""}>${escapeHTML(filterLabel)}</option>`);
+});
+
+const populateRegionDropdown = (countryCode) => {
+    const regionEl = document.querySelector("#region");
+    const regionLabel = document.querySelector(`[data-translation-id="region"]`);
+    if (!regionEl || regionEl.tagName !== "SELECT") return;
+
+    const countryMeta = countries[countryCode] || {};
+    const regions = countryMeta.regions || {};
+    const hasRegions = Object.keys(regions).length > 0;
+
+    regionEl.innerHTML = "";
+    if (!hasRegions) {
+        regionEl.setAttribute("hidden", "");
+        if (regionLabel) regionLabel.setAttribute("hidden", "");
+        localStorage.removeItem("region");
+        return;
+    }
+
+    regionEl.removeAttribute("hidden");
+    if (regionLabel) regionLabel.removeAttribute("hidden");
+    if (!countryMeta.nationalBase) {
+        regionEl.insertAdjacentHTML("beforeend", `<option value="national">${escapeHTML(locale["noRegion"])}</option>`);
+    }
+    regionEl.insertAdjacentHTML("beforeend", Object.keys(regions).map(group => `<optgroup label="${escapeHTML(group)}">
+        ${Object.keys(regions[group]).map(region => `<option value="${escapeHTML(region)}" ${countryCode === selectedCountry && region === selectedRegion ? "selected" : ""}>${escapeHTML(regions[group][region])}</option>`).join("")}
+    </optgroup>`).join(""));
+};
+
+languageDropdown.addEventListener("change", e => {
+    localStorage.setItem("language", e.target.value);
+    language = e.target.value in locales ? e.target.value : "en";
+    locale = locales[language];
+    const prevSelected = languageDropdown.querySelector("[selected]");
+    if (prevSelected) prevSelected.removeAttribute("selected");
+    languageDropdown.querySelector(`option[value="${e.target.value}"]`).setAttribute("selected", "");
+    document.querySelectorAll("[data-translation-id], [data-translation-hide]").forEach(el => {
+        if (!el.dataset.translationHide) {
+            if (el.dataset.translationTarget) el.setAttribute(el.dataset.translationTarget, locale[el.dataset.translationId])
+                else el.innerHTML = locale[el.dataset.translationId];
+        } else {
+            let languages = el.dataset.translationHide.split(", ");
+            if (languages.includes(language)) el.remove();
+        };
+    });
+    const noRegOpt = document.querySelector('#region option[value="national"]');
+    if (noRegOpt) noRegOpt.textContent = locale["noRegion"];
+});
+populateRegionDropdown(selectedCountry);
+countryDropdown.addEventListener("change", e => {
+    const newCountry = e.target.value;
+    localStorage.setItem("country", newCountry);
+    const prevSelected = countryDropdown.querySelector("[selected]");
+    if (prevSelected) prevSelected.removeAttribute("selected");
+    countryDropdown.querySelector(`option[value="${newCountry}"]`).setAttribute("selected", "");
+    populateRegionDropdown(newCountry);
+    updateSelectWidth(document.querySelector("#region"));
+    document.querySelector("#save-and-reload").removeAttribute("hidden");
+    if (document.querySelector("#region").value) {
+        localStorage.setItem("region", document.querySelector("#region").value);
+    } else {
+        localStorage.removeItem("region");
+    }
+});
+document.querySelectorAll("[data-translation-id], [data-translation-hide]").forEach(el => {
+    if (!el.dataset.translationHide) {
+        if (el.dataset.translationTarget) el.setAttribute(el.dataset.translationTarget, locale[el.dataset.translationId])
+            else el.innerHTML = locale[el.dataset.translationId];
+    } else {
+        let languages = el.dataset.translationHide.split(", ");
+        if (languages.includes(language)) el.remove();
+    };
+});
 
 const urgentAlerts = document.querySelector("#urgent-alerts");
 const welcomeMessage = "Benvenuto su RebornZappr! Qui troverai tutti i canali non più disponibili sulla versione originale! Evvai!";
@@ -279,9 +359,10 @@ window.zappr.closeModal = () => {
     };
 };
 
-const createErrorModal = async ({ title, error, info, params, type }) => {
+const createErrorModal = async ({ title, error, info, params, type, isIptvOrg = false }) => {
     let urlParams = new URLSearchParams(params).toString();
     const isiOS = /iPad|iPhone|iPod/.test(navigator.userAgent);
+    const unreportable = (type === "dash" && isiOS) || params.lcn >= 1000 || isIptvOrg;
 
     const modalHTML = `<div class="modal">
         <div class="modal-content">
@@ -299,10 +380,12 @@ const createErrorModal = async ({ title, error, info, params, type }) => {
             ` : ""}
             <p id="report-error">${type === "dash" && isiOS
                 ? locale["unreportableErrorDASHiOS"]
-                : params.lcn >= 1000
-                    ? locale["unreportableErrorFAST"]
-                    : locale["reportError"]}</p>
-            ${!(type === "dash" && isiOS) && params.lcn < 1000 ? `<div class="modal-buttons">
+                : isIptvOrg
+                    ? locale["unreportableErrorIPTV"]
+                    : params.lcn >= 1000
+                        ? locale["unreportableErrorFAST"]
+                        : locale["reportError"]}</p>
+            ${!unreportable ? `<div class="modal-buttons">
                 <a class="button primary" href="https://github.com/Redin00/RebornZappr/issues/new?${urlParams}" target="_blank">
                     ${locale["reportViaGithub"]}
                     <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24"><path fill="#fff" d="M5 21q-.825 0-1.412-.587T3 19V5q0-.825.588-1.412T5 3h7v2H5v14h14v-7h2v7q0 .825-.587 1.413T19 21zm4.7-5.3l-1.4-1.4L17.6 5H14V3h7v7h-2V6.4z"></path></svg>
@@ -374,7 +457,7 @@ const waitForSelector = (selector) => {
     });
 };
 
-if (ipLocation != selectedCountry) {
+if (ipLocation !== "xx" && ipLocation != selectedCountry && countries[selectedCountry]?.location) {
     createModal({
         title: locale["warning"],
         text: locale["geoblockMessage"],
@@ -451,7 +534,7 @@ if (new URLSearchParams(location.search).get("androidtv") != null) {
     textNodesUnder(document.querySelector("#region")).filter(el => el.textContent === ",").forEach(el => el.remove());
 };
 
-const loadStream = async ({ type, url, api = false, name, lcn, logo, fullLogo, radio = false, http = false, feed = false, drm = null, fallbackType = null, fallbackURL = null, fallbackAPI = false, fallbackCSSFix = null, fallbackLicense = null, fallbackLicenseDetails = null, timeshift = 0 }) => {
+const loadStream = async ({ type, url, api = false, name, lcn, logo, fullLogo, radio = false, http = false, feed = false, isIptvOrg = false, drm = null, fallbackType = null, fallbackURL = null, fallbackAPI = false, fallbackCSSFix = null, fallbackLicense = null, fallbackLicenseDetails = null, timeshift = 0 }) => {
     if (api) {
         url = `${window["zappr"].config.backend.host[api]}/api?${url}`;
     };
@@ -549,8 +632,9 @@ const loadStream = async ({ type, url, api = false, name, lcn, logo, fullLogo, r
 
                 createErrorModal({
                     title: locale["channelError"],
-                    error: `${locale["cantLoad"]} <b>${name}</b> <i>(${url})</i> ${locale["formatServerError"]}${httpError ? `: <b>${httpError}</b>` : ` ${locale["unknownSuffix"]}.`}`,
+                    error: `${locale["cantLoad"]} <b>${escapeHTML(name)}</b> <i>(${escapeHTML(url)})</i> ${locale["formatServerError"]}${httpError ? `: <b>${httpError}</b>` : ` ${locale["unknownSuffix"]}.`}`,
                     type: type,
+                    isIptvOrg,
                     params: {
                         template: `error-${language}.yml`,
                         title: `${lcn} - ${name}: ${locale["formatServerErrorTitle"]} (${httpError ? httpError : locale["unknownSuffix"]})`,
@@ -564,9 +648,10 @@ const loadStream = async ({ type, url, api = false, name, lcn, logo, fullLogo, r
 
                 createErrorModal({
                     title: locale["channelError"],
-                    error: `${locale["cantLoad"]} <b>${name}</b> <i>(${url})</i> ${locale["decodingError"]}.`,
+                    error: `${locale["cantLoad"]} <b>${escapeHTML(name)}</b> <i>(${escapeHTML(url)})</i> ${locale["decodingError"]}.`,
                     info: videojsLog,
                     type: type,
+                    isIptvOrg,
                     params: {
                         template: `error-${language}.yml`,
                         title: `${lcn} - ${name}: ${locale["decodingErrorTitle"]}`,
@@ -584,8 +669,9 @@ const loadStream = async ({ type, url, api = false, name, lcn, logo, fullLogo, r
 
                 createErrorModal({
                     title: locale["channelError"],
-                    error: `${locale["cantLoad"]} <b>${name}</b> <i>(${url})</i> ${locale["serverError"]}${httpError ? `: <b>${httpError}</b>` : ` ${locale["unknownSuffix"]}`}.`,
+                    error: `${locale["cantLoad"]} <b>${escapeHTML(name)}</b> <i>(${escapeHTML(url)})</i> ${locale["serverError"]}${httpError ? `: <b>${httpError}</b>` : ` ${locale["unknownSuffix"]}`}.`,
                     type: type,
+                    isIptvOrg,
                     params: {
                         template: `error-${language}.yml`,
                         title: `${lcn} - ${name}: ${locale["serverErrorTitle"]} (${httpError ? httpError : locale["unknownSuffix"]})`,
@@ -612,9 +698,10 @@ const loadStream = async ({ type, url, api = false, name, lcn, logo, fullLogo, r
                 
                 createErrorModal({
                     title: locale["channelError"],
-                    error: `${locale["cantLoad"]} <b>${name}</b> <i>(${url})</i> ${locale["unknownError"]}.`,
+                    error: `${locale["cantLoad"]} <b>${escapeHTML(name)}</b> <i>(${escapeHTML(url)})</i> ${locale["unknownError"]}.`,
                     info: `${httpStatus ? `HTTP: ${httpStatus} - ` : ""}Video.js (${errors[player.error().code]}): ${videojsLog}`,
                     type: type,
+                    isIptvOrg,
                     params: {
                         template: `error-${language}.yml`,
                         title: `${lcn} - ${name}: ${locale["unknownErrorTitle"]}`,
@@ -645,48 +732,56 @@ const loadStream = async ({ type, url, api = false, name, lcn, logo, fullLogo, r
     });
 
     document.title = `${name} - Zappr`;
-    const img = document.querySelector(`img[src="${logo}"]`);
+    const img = logo ? document.querySelector(`img[src="${CSS.escape ? logo.replaceAll('"', '\\"') : logo}"]`) : null;
     const canvas = document.querySelector("canvas");
 
     const generateMetadataImage = () => {
-        const ctx = canvas.getContext("2d");
-        const canvasSize = canvas.width;
-        const aspectRatio = img.width / img.height;
-        let drawWidth, drawHeight, offsetX, offsetY;
+        if (!img || !img.naturalWidth || !img.naturalHeight) return;
+        try {
+            const ctx = canvas.getContext("2d");
+            const canvasSize = canvas.width;
+            const aspectRatio = img.width / img.height;
+            let drawWidth, drawHeight, offsetX, offsetY;
 
-        if (aspectRatio > 1) {
-            drawWidth = canvasSize;
-            drawHeight = canvasSize / aspectRatio;
-            offsetX = 0;
-            offsetY = (canvasSize - drawHeight) / 2;
-        } else {
-            drawWidth = canvasSize * aspectRatio;
-            drawHeight = canvasSize;
-            offsetX = (canvasSize - drawWidth) / 2;
-            offsetY = 0;
-        };
+            if (aspectRatio > 1) {
+                drawWidth = canvasSize;
+                drawHeight = canvasSize / aspectRatio;
+                offsetX = 0;
+                offsetY = (canvasSize - drawHeight) / 2;
+            } else {
+                drawWidth = canvasSize * aspectRatio;
+                drawHeight = canvasSize;
+                offsetX = (canvasSize - drawWidth) / 2;
+                offsetY = 0;
+            };
 
-        ctx.clearRect(0, 0, canvas.width, canvas.height);
-        ctx.drawImage(img, offsetX, offsetY, drawWidth, drawHeight);
-        canvas.toBlob((blob) => {
-            const artworkURL = URL.createObjectURL(blob);
-    
-            if ("mediaSession" in navigator) {
-                navigator.mediaSession.metadata = new MediaMetadata({
-                    title: `${name} - Zappr`,
-                    artist: locale["nowPlaying"],
-                    artwork: [{
-                        src: artworkURL,
-                        sizes: "512x512",
-                        type: "image/png"
-                    }],
-                });
-            }
-        });
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            ctx.drawImage(img, offsetX, offsetY, drawWidth, drawHeight);
+            canvas.toBlob((blob) => {
+                if (!blob) return;
+                const artworkURL = URL.createObjectURL(blob);
+
+                if ("mediaSession" in navigator) {
+                    navigator.mediaSession.metadata = new MediaMetadata({
+                        title: `${name} - Zappr`,
+                        artist: locale["nowPlaying"],
+                        artwork: [{
+                            src: artworkURL,
+                            sizes: "512x512",
+                            type: "image/png"
+                        }],
+                    });
+                }
+            });
+        } catch {
+            // External logos without CORS headers cannot be drawn to canvas
+        }
     }
 
-    img.addEventListener("load", () => generateMetadataImage());
-    if (img.complete) generateMetadataImage();
+    if (img) {
+        img.addEventListener("load", () => generateMetadataImage());
+        if (img.complete) generateMetadataImage();
+    }
 
     if (document.querySelector(".modal.is-visible") != null) document.querySelector(".modal").classList.remove("is-visible");
 
@@ -817,7 +912,7 @@ const loadStream = async ({ type, url, api = false, name, lcn, logo, fullLogo, r
     };
 };
 
-const loadChannel = async ({ type, url, api = false, name, lcn, logo, fullLogo, radio = false, http = false, license = false, licenseDetails = null, feed = false, fallbackType = null, fallbackURL = null, fallbackAPI = false, fallbackCSSFix = null, fallbackLicense = null, fallbackLicenseDetails = null, timeshift = 0 }) => {
+const loadChannel = async ({ type, url, api = false, name, lcn, logo, fullLogo, radio = false, http = false, license = false, licenseDetails = null, feed = false, isIptvOrg = false, fallbackType = null, fallbackURL = null, fallbackAPI = false, fallbackCSSFix = null, fallbackLicense = null, fallbackLicenseDetails = null, timeshift = 0 }) => {
     document.querySelector("#hide-player").media = "not all";
     if (url.startsWith("zappr://")) {
         const parameter = url.split("/")[3];
@@ -1100,11 +1195,12 @@ const loadChannel = async ({ type, url, api = false, name, lcn, logo, fullLogo, 
 
         };
     } else {
-        await loadStream({ type: type, url: url, api: api, name: name, lcn: lcn, logo: logo, fullLogo: fullLogo, radio: radio, http: http, feed: feed, fallbackType: fallbackType, fallbackURL: fallbackURL, fallbackAPI: fallbackAPI, fallbackCSSFix: fallbackCSSFix, fallbackLicense: fallbackLicense, fallbackLicenseDetails: fallbackLicenseDetails, timeshift: timeshift })
+        await loadStream({ type: type, url: url, api: api, name: name, lcn: lcn, logo: logo, fullLogo: fullLogo, radio: radio, http: http, feed: feed, isIptvOrg: isIptvOrg, fallbackType: fallbackType, fallbackURL: fallbackURL, fallbackAPI: fallbackAPI, fallbackCSSFix: fallbackCSSFix, fallbackLicense: fallbackLicense, fallbackLicenseDetails: fallbackLicenseDetails, timeshift: timeshift })
     };
 };
 
 const getChannelLogoURL = (logo, optimized) => {
+    if (!logo) return DEFAULT_LOGO;
     const config = zappr.config.logos;
 
     if (logo.startsWith("http://") || logo.startsWith("https://")) return logo
@@ -1116,6 +1212,8 @@ const getChannelLogoURL = (logo, optimized) => {
         }
     };
 };
+
+const isExternalLogo = (logo) => Boolean(logo && (logo.startsWith("http://") || logo.startsWith("https://")));
 
 
 const getChannelsListURL = (path) => {
@@ -1136,9 +1234,13 @@ const getFASTChannelsURL = (path) => {
     return `${config.host}/${path}/channels.json`;
 };
 
-zappr.ratios = await fetch(`${zappr.config.logos.host}/${selectedCountry}/_ratios.json`)
-    .then(response => response.json())
-    .catch(() => { return {} });
+const getIPTVChannelsURL = (cc) => {
+    const config = zappr.config.channels;
+
+    return `${config.host}/iptv/${cc}.json`;
+};
+
+zappr.ratios = {};
 
 const returnErrorMessage = (errorCode) => {
     return ({
@@ -1153,7 +1255,7 @@ const supportsNativeHLS = nativeHLSTest.canPlayType("application/vnd.apple.mpegu
 
 const generateChannelHTML = (channel) => {
     const isiOS = /iPad|iPhone|iPod/.test(navigator.userAgent);
-    const isGeoblocked = ipLocation != selectedCountry;
+    const isGeoblocked = ipLocation !== "xx" && ipLocation != selectedCountry;
 
     const channelIndex = zappr.channels.indexOf(channel);
     if (channel.nativeHLS && supportsNativeHLS) {
@@ -1161,18 +1263,30 @@ const generateChannelHTML = (channel) => {
         channel.url = `https://href.li/?${channel.nativeHLS.url}`;
         if (navigator.userAgentData && navigator.userAgentData.brands.some(data => data.brand === "Chromium") && channel.nativeHLS.quality) channel.cssfix = `native-hls-${channel.nativeHLS.quality}-iframe`;
     };
+    const logoRaw = channel.logo || "";
+    const logoURL = getChannelLogoURL(logoRaw);
+    const fullLogoURL = getChannelLogoURL(logoRaw, false);
+    const logoRatio = (zappr.ratios && logoRaw && zappr.ratios[logoRaw]) || channel.logoRatio || "0.75";
+    const crossOriginAttr = logoRaw && !isExternalLogo(logoRaw) ? 'crossorigin="anonymous"' : "";
+    const safeName = escapeHTML(channel.name || "");
+    const safeLowerName = escapeHTML((channel.name || "").toLowerCase());
+    const safeSubtitle = channel.subtitle ? escapeHTML(channel.subtitle) : "";
+    const safeCatSep = channel.categorySeparator !== undefined ? escapeHTML(channel.categorySeparator) : "";
+    const activeCategoryIdx = categoryIndexes.findLastIndex(category => channelIndex > category);
+    const activeCategoryName = activeCategoryIdx > 0 && zappr.channels[categoryIndexes[activeCategoryIdx]] ? escapeHTML(zappr.channels[categoryIndexes[activeCategoryIdx]].categorySeparator) : "";
+
     return `
         ${channel.categorySeparator === undefined
             ? `${channel.hbbtv ? `<div class="hbbtv-container">` : ""}
-                <div class="${channel.hbbtvapp ? "hbbtv-app" : ""}${channel.url && channel.url.includes("pluto.tv") ? "pluto-channel" : ""} ${channel.hbbtvmosaic ? "hbbtv-enabler hbbtv-mosaic": "channel"} ${channel.adult === true ? "adult" : channel.adult === "night" ? "adult at-night" : ""}" data-name="${channel.name}" data-lowercase-name="${channel.name.toLowerCase()}" data-logo="${getChannelLogoURL(channel.logo)}" data-full-logo="${getChannelLogoURL(channel.logo, false)}" ${channel.radio ? `data-radio="${channel.radio}"` : ""} ${channel.type != undefined && (!isGeoblocked || !channel.geoblock) ? `data-type="${channel.type}"` : ""} ${channel.type != undefined && typeof channel.geoblock === "object" && channel.geoblock && isGeoblocked ? `data-type="${channel.geoblock.type}"` : ""} ${channel.url != undefined && (!isGeoblocked || !channel.geoblock) ? `data-url="${channel.url}"` : ""} ${channel.url != undefined && typeof channel.geoblock === "object" && channel.geoblock && isGeoblocked ? `data-url="${channel.geoblock.url}"` : ""} data-lcn="${channel.lcn}" ${channel.seek != undefined ? `data-seek="${channel.seek}"` : ""} ${channel.disabled ? `disabled data-disabled="${channel.disabled}" title="${returnErrorMessage(channel.disabled)}"` : ""} ${!channel.disabled && channel.http && isiOS ? `disabled data-disabled="http-ios"` : ""} ${!channel.disabled && channel.geoblock && isGeoblocked && typeof channel.geoblock === "boolean" ? `disabled data-disabled="geoblock" title="${returnErrorMessage('geoblock')}"` : ""} ${channel.api && (!isGeoblocked || !channel.geoblock) ? `data-api="${channel.api}"` : ""} ${typeof channel.geoblock === "object" && channel.geoblock && isGeoblocked && channel.geoblock.api != undefined ? `data-api="${channel.geoblock.api}"` : ""} ${channel.cssfix != undefined && (!isGeoblocked || !channel.geoblock) ? `data-cssfix="${channel.cssfix}"` : ""} ${channel.cssfix === undefined && typeof channel.geoblock === "object" && channel.geoblock.cssfix && isGeoblocked ? `data-cssfix="${channel.geoblock.cssfix}"` : ""} ${channel.http ? `data-http="true"` : ""} ${isGeoblocked && typeof channel.geoblock === "object" && channel.geoblock.license ? `data-license="${channel.geoblock.license}"` : channel.license != undefined ? `data-license="${channel.license}"` : ""} ${isGeoblocked && typeof channel.geoblock === "object" && channel.geoblock.licensedetails ? `data-license-details="${encodeURI(JSON.stringify(channel.geoblock.licensedetails))}"` : channel.licensedetails != undefined ? `data-license-details="${encodeURI(JSON.stringify(channel.licensedetails))}"` : ""} ${channel.feed ? `data-feed="${channel.feed}"` : ""} ${channel.fallback ? `data-fallback-type="${channel.fallback.type}" data-fallback-url="${channel.fallback.url}"` : ""} ${channel.fallback && channel.fallback.api ? `data-fallback-api="${channel.fallback.api}"` : ""} ${channel.fallback && channel.fallback.cssfix ? `data-fallback-cssfix="${channel.fallback.cssfix}"` : ""} ${channel.fallback && channel.fallback.license ? `data-fallback-license="${channel.fallback.license}"` : ""} ${channel.fallback && channel.fallback.licensedetails ? `data-fallback-license-details="${encodeURI(JSON.stringify(channel.fallback.licensedetails))}"` : ""} ${channel.epg ? `data-epg-source="${channel.epg.source}" data-epg-id="${channel.epg.id}"` : ""} ${channel.manualRestart ? `data-manual-restart-source="${channel.manualRestart.source}" data-manual-restart-id="${channel.manualRestart.id}"` : ""} ${channel.timeshift ? `data-timeshift="${channel.timeshift}"` : ""} ${categoryIndexes.findLastIndex(category => channelIndex > category) > 0 ? `data-category="${zappr.channels[categoryIndexes[categoryIndexes.findLastIndex(category => channelIndex > category)]].categorySeparator}"` : ""}>
+                <div class="${channel.hbbtvapp ? "hbbtv-app" : ""}${channel.url && channel.url.includes("pluto.tv") ? "pluto-channel" : ""} ${channel.hbbtvmosaic ? "hbbtv-enabler hbbtv-mosaic": "channel"} ${channel.adult === true ? "adult" : channel.adult === "night" ? "adult at-night" : ""}" data-name="${safeName}" data-lowercase-name="${safeLowerName}" data-logo="${escapeHTML(logoURL)}" data-full-logo="${escapeHTML(fullLogoURL)}" ${channel.iptvOrg ? `data-iptv-org="true"` : ""} ${channel.radio ? `data-radio="${channel.radio}"` : ""} ${channel.type != undefined && (!isGeoblocked || !channel.geoblock) ? `data-type="${escapeHTML(channel.type)}"` : ""} ${channel.type != undefined && typeof channel.geoblock === "object" && channel.geoblock && isGeoblocked ? `data-type="${escapeHTML(channel.geoblock.type)}"` : ""} ${channel.url != undefined && (!isGeoblocked || !channel.geoblock) ? `data-url="${escapeHTML(channel.url)}"` : ""} ${channel.url != undefined && typeof channel.geoblock === "object" && channel.geoblock && isGeoblocked ? `data-url="${escapeHTML(channel.geoblock.url)}"` : ""} data-lcn="${channel.lcn}" ${channel.seek != undefined ? `data-seek="${channel.seek}"` : ""} ${channel.disabled ? `disabled data-disabled="${channel.disabled}" title="${escapeHTML(returnErrorMessage(channel.disabled))}"` : ""} ${!channel.disabled && channel.http && isiOS ? `disabled data-disabled="http-ios"` : ""} ${!channel.disabled && channel.geoblock && isGeoblocked && typeof channel.geoblock === "boolean" ? `disabled data-disabled="geoblock" title="${escapeHTML(returnErrorMessage('geoblock'))}"` : ""} ${channel.api && (!isGeoblocked || !channel.geoblock) ? `data-api="${channel.api}"` : ""} ${typeof channel.geoblock === "object" && channel.geoblock && isGeoblocked && channel.geoblock.api != undefined ? `data-api="${channel.geoblock.api}"` : ""} ${channel.cssfix != undefined && (!isGeoblocked || !channel.geoblock) ? `data-cssfix="${channel.cssfix}"` : ""} ${channel.cssfix === undefined && typeof channel.geoblock === "object" && channel.geoblock.cssfix && isGeoblocked ? `data-cssfix="${channel.geoblock.cssfix}"` : ""} ${channel.http ? `data-http="true"` : ""} ${isGeoblocked && typeof channel.geoblock === "object" && channel.geoblock.license ? `data-license="${channel.geoblock.license}"` : channel.license != undefined ? `data-license="${channel.license}"` : ""} ${isGeoblocked && typeof channel.geoblock === "object" && channel.geoblock.licensedetails ? `data-license-details="${encodeURI(JSON.stringify(channel.geoblock.licensedetails))}"` : channel.licensedetails != undefined ? `data-license-details="${encodeURI(JSON.stringify(channel.licensedetails))}"` : ""} ${channel.feed ? `data-feed="${channel.feed}"` : ""} ${channel.fallback ? `data-fallback-type="${escapeHTML(channel.fallback.type)}" data-fallback-url="${escapeHTML(channel.fallback.url)}"` : ""} ${channel.fallback && channel.fallback.api ? `data-fallback-api="${channel.fallback.api}"` : ""} ${channel.fallback && channel.fallback.cssfix ? `data-fallback-cssfix="${channel.fallback.cssfix}"` : ""} ${channel.fallback && channel.fallback.license ? `data-fallback-license="${channel.fallback.license}"` : ""} ${channel.fallback && channel.fallback.licensedetails ? `data-fallback-license-details="${encodeURI(JSON.stringify(channel.fallback.licensedetails))}"` : ""} ${channel.epg ? `data-epg-source="${escapeHTML(channel.epg.source)}" data-epg-id="${escapeHTML(channel.epg.id)}"` : ""} ${channel.manualRestart ? `data-manual-restart-source="${channel.manualRestart.source}" data-manual-restart-id="${channel.manualRestart.id}"` : ""} ${channel.timeshift ? `data-timeshift="${channel.timeshift}"` : ""} ${activeCategoryName ? `data-category="${activeCategoryName}"` : ""}>
                     <div class="channel-info">
                         <div class="lcn">${channel.lcn}</div>
-                        <img class="logo${channel.logo.startsWith("http://") || channel.logo.startsWith("https://") ? " fast-logo" : ""}${channel.logo.includes("tvpnlogopeu.samsungcloud.tv") ? " samsung-logo" : ""}" src="${getChannelLogoURL(channel.logo)}" crossorigin="anonymous" loading="lazy" style="--ratio: ${zappr.ratios && zappr.ratios[channel.logo] ? zappr.ratios[channel.logo] : "0.75"};">
+                        <img class="logo${isExternalLogo(logoRaw) ? " fast-logo" : ""}${logoRaw.includes("tvpnlogopeu.samsungcloud.tv") ? " samsung-logo" : ""}" src="${escapeHTML(logoURL)}" ${crossOriginAttr} loading="lazy" onerror="this.onerror=null;this.src='${DEFAULT_LOGO}';" style="--ratio: ${logoRatio};">
                         <div class="channel-title-subtitle">
-                            <div class="channel-name">${channel.name}</div>
-                            ${channel.subtitle ? `<div class="channel-subtitle">${channel.subtitle}</div>` : ""}
+                            <div class="channel-name">${safeName}</div>
+                            ${safeSubtitle ? `<div class="channel-subtitle">${safeSubtitle}</div>` : ""}
                             ${channel.hbbtvmosaic ? `<div class="channel-subtitle">${locale["hbbtvMosaic"]}</div>` : ""}
-                            ${channel.feed && !channel.subtitle ? `<div class="channel-subtitle">${locale["not247"]}</div>` : ""}
+                            ${channel.feed && !safeSubtitle ? `<div class="channel-subtitle">${locale["not247"]}</div>` : ""}
                             ${channel.epg ? `<div class="channel-program" title="${locale["viewFullEPG"]}"></div>` : ""}
                         </div>
                         ${channel.hd ? `<div class="hd"></div>` : ""}
@@ -1199,15 +1313,20 @@ const generateChannelHTML = (channel) => {
                     <div class="hbbtv-enabler-text">${locale["viewHbbTVChannels"]}</div>
                 </div>` : ""}
                 ${channel.hbbtv ? `<div class="hbbtv-channels">
-                    ${channel.hbbtv.map(subchannel =>
-                        subchannel.categorySeparator === undefined
-                            ? `<div class="channel ${subchannel.hbbtvapp ? "hbbtv-app" : ""} ${subchannel.adult === true ? "adult" : subchannel.adult === "night" ? "adult at-night" : ""}" data-name="${subchannel.name}" data-lowercase-name="${subchannel.name.toLowerCase()}" data-logo="${getChannelLogoURL(subchannel.logo)}" data-full-logo="${getChannelLogoURL(subchannel.logo, false)}" ${subchannel.radio ? `data-radio="${subchannel.radio}"` : ""} ${subchannel.type != undefined ? `data-type="${subchannel.type}"` : ""} ${subchannel.url != undefined ? `data-url="${subchannel.url}"` : ""} data-lcn="${channel.lcn}.${subchannel.sublcn}" ${subchannel.seek ? `data-seek="${subchannel.seek}"` : ""} ${subchannel.disabled ? `disabled data-disabled="${subchannel.disabled}"` : ""} ${!subchannel.disabled && subchannel.http && isiOS ? `disabled data-disabled="http-ios"` : ""} ${!subchannel.disabled && subchannel.geoblock && isGeoblocked && typeof subchannel.geoblock === "boolean" ? `disabled data-disabled="geoblock" title="${returnErrorMessage('geoblock')}"` : ""} ${subchannel.api && (!isGeoblocked || !subchannel.geoblock) ? `data-api="${subchannel.api}"` : ""} ${typeof subchannel.geoblock === "object" && subchannel.geoblock && isGeoblocked && subchannel.geoblock.api != undefined ? `data-api="${subchannel.geoblock.api}"` : ""} ${subchannel.cssfix != undefined && (!isGeoblocked || !subchannel.geoblock) ? `data-cssfix="${subchannel.cssfix}"` : ""} ${subchannel.cssfix === undefined && typeof subchannel.geoblock === "object" && subchannel.geoblock.cssfix && isGeoblocked ? `data-cssfix="${subchannel.geoblock.cssfix}"` : ""} ${subchannel.http ? `data-http="true"` : ""} ${isGeoblocked && typeof subchannel.geoblock === "object" && subchannel.geoblock.license ? `data-license="${subchannel.geoblock.license}"` : subchannel.license != undefined ? `data-license="${subchannel.license}"` : ""} ${isGeoblocked && typeof subchannel.geoblock === "object" && subchannel.geoblock.licensedetails ? `data-license-details="${encodeURI(JSON.stringify(subchannel.geoblock.licensedetails))}"` : subchannel.licensedetails != undefined ? `data-license-details="${encodeURI(JSON.stringify(subchannel.licensedetails))}"` : ""} ${subchannel.feed ? `data-feed="${subchannel.feed}"` : ""} ${subchannel.fallback ? `data-fallback-type="${subchannel.fallback.type}" data-fallback-url="${subchannel.fallback.url}"` : ""} ${subchannel.fallback && subchannel.fallback.api ? `data-fallback-api="${subchannel.fallback.api}"` : ""} ${subchannel.fallback && subchannel.fallback.cssfix ? `data-fallback-cssfix="${subchannel.fallback.cssfix}"` : ""} ${subchannel.fallback && subchannel.fallback.license ? `data-fallback-license="${subchannel.fallback.license}"` : ""} ${subchannel.fallback && subchannel.fallback.licensedetails ? `data-fallback-license-details="${encodeURI(JSON.stringify(subchannel.fallback.licensedetails))}"` : ""} ${subchannel.epg ? `data-epg-source="${subchannel.epg.source}" data-epg-id="${subchannel.epg.id}"` : ""}>
+                    ${channel.hbbtv.map(subchannel => {
+                        const subLogoRaw = subchannel.logo || "";
+                        const subLogoURL = getChannelLogoURL(subLogoRaw);
+                        const subFullLogoURL = getChannelLogoURL(subLogoRaw, false);
+                        const subLogoRatio = (zappr.ratios && subLogoRaw && zappr.ratios[subLogoRaw]) || subchannel.logoRatio || "0.75";
+                        const subCrossOrigin = subLogoRaw && !isExternalLogo(subLogoRaw) ? 'crossorigin="anonymous"' : "";
+                        return subchannel.categorySeparator === undefined
+                            ? `<div class="channel ${subchannel.hbbtvapp ? "hbbtv-app" : ""} ${subchannel.adult === true ? "adult" : subchannel.adult === "night" ? "adult at-night" : ""}" data-name="${escapeHTML(subchannel.name || "")}" data-lowercase-name="${escapeHTML((subchannel.name || "").toLowerCase())}" data-logo="${escapeHTML(subLogoURL)}" data-full-logo="${escapeHTML(subFullLogoURL)}" ${subchannel.radio ? `data-radio="${subchannel.radio}"` : ""} ${subchannel.type != undefined ? `data-type="${escapeHTML(subchannel.type)}"` : ""} ${subchannel.url != undefined ? `data-url="${escapeHTML(subchannel.url)}"` : ""} data-lcn="${channel.lcn}.${subchannel.sublcn}" ${subchannel.seek ? `data-seek="${subchannel.seek}"` : ""} ${subchannel.disabled ? `disabled data-disabled="${subchannel.disabled}"` : ""} ${!subchannel.disabled && subchannel.http && isiOS ? `disabled data-disabled="http-ios"` : ""} ${!subchannel.disabled && subchannel.geoblock && isGeoblocked && typeof subchannel.geoblock === "boolean" ? `disabled data-disabled="geoblock" title="${escapeHTML(returnErrorMessage('geoblock'))}"` : ""} ${subchannel.api && (!isGeoblocked || !subchannel.geoblock) ? `data-api="${subchannel.api}"` : ""} ${typeof subchannel.geoblock === "object" && subchannel.geoblock && isGeoblocked && subchannel.geoblock.api != undefined ? `data-api="${subchannel.geoblock.api}"` : ""} ${subchannel.cssfix != undefined && (!isGeoblocked || !subchannel.geoblock) ? `data-cssfix="${subchannel.cssfix}"` : ""} ${subchannel.cssfix === undefined && typeof subchannel.geoblock === "object" && subchannel.geoblock.cssfix && isGeoblocked ? `data-cssfix="${subchannel.geoblock.cssfix}"` : ""} ${subchannel.http ? `data-http="true"` : ""} ${isGeoblocked && typeof subchannel.geoblock === "object" && subchannel.geoblock.license ? `data-license="${subchannel.geoblock.license}"` : subchannel.license != undefined ? `data-license="${subchannel.license}"` : ""} ${isGeoblocked && typeof subchannel.geoblock === "object" && subchannel.geoblock.licensedetails ? `data-license-details="${encodeURI(JSON.stringify(subchannel.geoblock.licensedetails))}"` : subchannel.licensedetails != undefined ? `data-license-details="${encodeURI(JSON.stringify(subchannel.licensedetails))}"` : ""} ${subchannel.feed ? `data-feed="${subchannel.feed}"` : ""} ${subchannel.fallback ? `data-fallback-type="${escapeHTML(subchannel.fallback.type)}" data-fallback-url="${escapeHTML(subchannel.fallback.url)}"` : ""} ${subchannel.fallback && subchannel.fallback.api ? `data-fallback-api="${subchannel.fallback.api}"` : ""} ${subchannel.fallback && subchannel.fallback.cssfix ? `data-fallback-cssfix="${subchannel.fallback.cssfix}"` : ""} ${subchannel.fallback && subchannel.fallback.license ? `data-fallback-license="${subchannel.fallback.license}"` : ""} ${subchannel.fallback && subchannel.fallback.licensedetails ? `data-fallback-license-details="${encodeURI(JSON.stringify(subchannel.fallback.licensedetails))}"` : ""} ${subchannel.epg ? `data-epg-source="${escapeHTML(subchannel.epg.source)}" data-epg-id="${escapeHTML(subchannel.epg.id)}"` : ""}>
                                 <div class="channel-info">
                                     <div class="lcn">${channel.lcn}.${subchannel.sublcn}</div>
-                                    <img class="logo" src="${getChannelLogoURL(subchannel.logo)}" data-full="${getChannelLogoURL(subchannel.logo, false)}" crossorigin="anonymous" loading="lazy" style="--ratio: ${zappr.ratios && zappr.ratios[subchannel.logo] ? zappr.ratios[subchannel.logo] : "0.75"};">
+                                    <img class="logo" src="${escapeHTML(subLogoURL)}" data-full="${escapeHTML(subFullLogoURL)}" ${subCrossOrigin} loading="lazy" onerror="this.onerror=null;this.src='${DEFAULT_LOGO}';" style="--ratio: ${subLogoRatio};">
                                     <div class="channel-title-subtitle">
-                                        <div class="channel-name">${subchannel.name}</div>
-                                        ${subchannel.subtitle != null ? `<div class="channel-subtitle">${subchannel.subtitle}</div>` : ""}
+                                        <div class="channel-name">${escapeHTML(subchannel.name || "")}</div>
+                                        ${subchannel.subtitle != null ? `<div class="channel-subtitle">${escapeHTML(subchannel.subtitle)}</div>` : ""}
                                         ${subchannel.feed && !subchannel.subtitle ? `<div class="channel-subtitle">${locale["not247"]}</div>` : ""}
                                         ${subchannel.epg ? `<div class="channel-program" title="${locale["viewFullEPG"]}"></div>` : ""}
                                     </div>
@@ -1228,62 +1347,16 @@ const generateChannelHTML = (channel) => {
                                     </div>
                                 ` : ""}
                             </div>`
-                            : `<div class="category">${subchannel.categorySeparator}</div>`
-                    ).join("")}
+                            : `<div class="category">${escapeHTML(subchannel.categorySeparator)}</div>`;
+                    }).join("")}
                 </div>` : ""}
             ${channel.hbbtv ? `</div>` : ""}`
-            : `<h1 id="${channel.id}" class="channel-category">${channel.categorySeparator}</h1>`
+            : `<h1 id="${escapeHTML(channel.id || "")}" class="channel-category">${safeCatSep}</h1>`
         }
     `;
 };
 
-await fetch(getChannelsListURL(`${countries[selectedCountry].location}/national`))
-    .then(response => response.json())
-    .then(nationalChannels => {
-        window.zappr.nationalChannels = nationalChannels.channels || [];
-    })
-    .catch(err => {
-        console.warn(`Could not load national channels: ${err}`);
-        window.zappr.nationalChannels = [];
-    });
-
-if (new URLSearchParams(location.search).get("androidtv") != null && localStorage.getItem("region") === "national") document.querySelector(`input[value="national"]`).checked = true;
-if (localStorage.getItem("region") != null && localStorage.getItem("region") != "national") {
-    if (new URLSearchParams(location.search).get("androidtv") === null) document.querySelector("select").value = localStorage.getItem("region")
-    else document.querySelector(`input[value="${localStorage.getItem("region")}"]`).checked = true;
-
-    await fetch(getChannelsListURL(`${countries[selectedCountry].location}/regional/${localStorage.getItem("region")}`))
-        .then(response => response.json())
-        .then(json => {
-            window.zappr.regionalChannels = json.channels || [];
-            
-            window.zappr.channels = (window.zappr.nationalChannels || []).concat(window.zappr.regionalChannels);
-            window.zappr.channels.sort((a, b) => a.lcn - b.lcn);
-        })
-        .catch(err => {
-            console.warn(`Could not load regional channels: ${err}`);
-            window.zappr.channels = window.zappr.nationalChannels || [];
-        });
-} else {
-    window.zappr.channels = window.zappr.nationalChannels || [];
-};
-
-let fastChannelsPresent = false;
-await fetch(getFASTChannelsURL(selectedCountry))
-    .then(response => response.json())
-    .then(async fastChannels => {
-        if (ipLocation != selectedCountry) {
-            fastChannels.channels = fastChannels.channels.filter(el => (el.url && !el.url.includes("pluto.tv") || (el.id && el.id != "plutotv")));
-        };
-        window.zappr.channels = window.zappr.channels.concat(fastChannels.channels);
-        fastChannelsPresent = true;
-    })
-    .catch(e => {
-        console.warn(`Can't find FAST channels: ${e.stack}`);
-        document.querySelector(".source-header").remove();
-    });
-
-const generateChannelElementHeight = (ratio, epg, mosaic, categorySeparator) => {
+const generateChannelElementHeight = (ratio, epg, mosaic, categorySeparator, hasSubtitle = false) => {
     let documentFontSize = parseFloat(getComputedStyle(document.documentElement).fontSize);
     if (categorySeparator) return 5.5 * documentFontSize;
 
@@ -1299,19 +1372,150 @@ const generateChannelElementHeight = (ratio, epg, mosaic, categorySeparator) => 
         if (logoHeight < 2.75 * documentFontSize) logoHeight = 3.75 * documentFontSize;
         return (3 * documentFontSize) + logoHeight + 1;
     } else {
-        if (logoHeight < 2.5 * documentFontSize) logoHeight = 2.5 * documentFontSize;
+        const minHeight = hasSubtitle ? 2.75 * documentFontSize : 2.5 * documentFontSize;
+        if (logoHeight < minHeight) logoHeight = minHeight;
         return (2 * documentFontSize) + logoHeight + 1;
     };
 };
-const channelElementHeights = zappr.channels.map(channel => {
+
+const computeChannelHeights = (channelsList) => channelsList.map(channel => {
     let ratio;
-    if (zappr.ratios[channel.logo]) ratio = zappr.ratios[channel.logo]
-    else {
-        if (channel.logo && channel.logo.includes("tvpnlogopeu.samsungcloud.tv")) ratio = 1;
-        else ratio = 0.5;
-    };
-    return generateChannelElementHeight(ratio, channel.epg, channel.hbbtvmosaic, channel.categorySeparator);
+    if (channel.logo && zappr.ratios && zappr.ratios[channel.logo]) ratio = zappr.ratios[channel.logo];
+    else if (channel.logoRatio) ratio = channel.logoRatio;
+    else if (channel.logo && channel.logo.includes("tvpnlogopeu.samsungcloud.tv")) ratio = 1;
+    else ratio = 0.5;
+    return generateChannelElementHeight(ratio, channel.epg, channel.hbbtvmosaic, channel.categorySeparator, Boolean(channel.subtitle));
 });
+
+let fastChannelsPresent = false;
+let categoryIndexes = [-1];
+let lastSource;
+let currentCategory = 0;
+
+const fetchCountryData = async (countryCode, regionCode) => {
+    const countryMeta = countries[countryCode] || {};
+    window.zappr.nationalChannels = [];
+    window.zappr.regionalChannels = [];
+    window.zappr.channels = [];
+    fastChannelsPresent = false;
+
+    if (countryMeta.location) {
+        zappr.ratios = await fetch(`${zappr.config.logos.host}/${countryCode}/_ratios.json`)
+            .then(response => response.ok ? response.json() : {})
+            .catch(() => ({}));
+
+        await fetch(getChannelsListURL(`${countryMeta.location}/national`))
+            .then(response => response.json())
+            .then(nationalChannels => {
+                window.zappr.nationalChannels = nationalChannels.channels || [];
+            })
+            .catch(err => {
+                console.warn(`Could not load national channels: ${err}`);
+                window.zappr.nationalChannels = [];
+            });
+
+        if (regionCode && regionCode !== "national") {
+            await fetch(getChannelsListURL(`${countryMeta.location}/regional/${regionCode}`))
+                .then(response => response.json())
+                .then(json => {
+                    window.zappr.regionalChannels = json.channels || [];
+                    window.zappr.channels = (window.zappr.nationalChannels || []).concat(window.zappr.regionalChannels);
+                    window.zappr.channels.sort((a, b) => a.lcn - b.lcn);
+                })
+                .catch(err => {
+                    console.warn(`Could not load regional channels: ${err}`);
+                    window.zappr.channels = window.zappr.nationalChannels || [];
+                });
+        } else {
+            window.zappr.channels = window.zappr.nationalChannels || [];
+        }
+
+        if (countryMeta.hasFast) {
+            await fetch(getFASTChannelsURL(countryCode))
+                .then(response => response.json())
+                .then(async fastChannels => {
+                    if (ipLocation != countryCode) {
+                        fastChannels.channels = fastChannels.channels.filter(el => (el.url && !el.url.includes("pluto.tv") || (el.id && el.id != "plutotv")));
+                    };
+                    window.zappr.channels = window.zappr.channels.concat(fastChannels.channels);
+                    fastChannelsPresent = true;
+                })
+                .catch(e => {
+                    console.warn(`Can't find FAST channels: ${e.stack}`);
+                });
+        }
+    } else {
+        zappr.ratios = {};
+    }
+
+    if (countryMeta.hasIptv) {
+        await fetch(getIPTVChannelsURL(countryCode))
+            .then(response => response.ok ? response.json() : null)
+            .then(iptvData => {
+                if (!iptvData || !Array.isArray(iptvData.channels) || iptvData.channels.length === 0) return;
+                if (window.zappr.channels.length > 0) {
+                    const maxExistingLcn = window.zappr.channels.reduce((max, ch) => (typeof ch.lcn === "number" && ch.lcn > max ? ch.lcn : max), 4999);
+                    const baseLcn = Math.max(5000, maxExistingLcn + 1);
+                    window.zappr.channels.push({
+                        categorySeparator: locale["iptvOrgSource"],
+                        id: "iptv-org"
+                    });
+                    const appended = iptvData.channels.map((ch, idx) => ({
+                        ...ch,
+                        lcn: baseLcn + idx,
+                        iptvOrg: true
+                    }));
+                    window.zappr.channels = window.zappr.channels.concat(appended);
+                    fastChannelsPresent = true;
+                } else {
+                    window.zappr.channels = iptvData.channels.map(ch => ({ ...ch, iptvOrg: true }));
+                }
+            })
+            .catch(err => {
+                console.warn(`Could not load iptv-org channels for ${countryCode}: ${err}`);
+            });
+    }
+
+    categoryIndexes = [-1].concat(zappr.channels.filter(el => el.categorySeparator).map(category => zappr.channels.indexOf(category)));
+    lastSource = undefined;
+    currentCategory = 0;
+
+    const sourceHeader = document.querySelector(".source-header");
+    if (sourceHeader) {
+        if (categoryIndexes.length > 1) {
+            sourceHeader.removeAttribute("hidden");
+            sourceHeader.classList.add("first-source");
+            sourceHeader.classList.remove("last-source");
+            const curSrcEl = sourceHeader.querySelector(".current-source");
+            if (curSrcEl) curSrcEl.innerText = locale["mainSource"];
+        } else {
+            sourceHeader.setAttribute("hidden", "");
+        }
+    }
+
+    const countEl = document.querySelector("#country-channel-count");
+    if (countEl) {
+        const playableCount = zappr.channels.filter(ch => ch.categorySeparator === undefined).length;
+        countEl.textContent = playableCount;
+    }
+};
+
+if (new URLSearchParams(location.search).get("androidtv") != null && localStorage.getItem("region") === "national") {
+    const natRadio = document.querySelector(`input[value="national"]`);
+    if (natRadio) natRadio.checked = true;
+}
+if (localStorage.getItem("region") != null && localStorage.getItem("region") != "national") {
+    if (new URLSearchParams(location.search).get("androidtv") === null) {
+        const regionSelect = document.querySelector("#region");
+        if (regionSelect) regionSelect.value = localStorage.getItem("region");
+    } else {
+        const regRadio = document.querySelector(`input[value="${localStorage.getItem("region")}"]`);
+        if (regRadio) regRadio.checked = true;
+    }
+}
+
+await fetchCountryData(selectedCountry, localStorage.getItem("region"));
+const channelElementHeights = computeChannelHeights(zappr.channels);
 
 const updateHbbTVChannelsHeight = () => {
     document.querySelectorAll(".hbbtv-channels").forEach(el => {
@@ -1402,6 +1606,7 @@ const channelOnClick = async (e) => {
             license: el.dataset.license,
             licenseDetails: el.dataset.licenseDetails,
             feed: el.dataset.feed,
+            isIptvOrg: el.dataset.iptvOrg === "true",
             fallbackType: el.dataset.fallbackType,
             fallbackURL: el.dataset.fallbackUrl,
             fallbackAPI: el.dataset.fallbackApi,
@@ -1485,9 +1690,6 @@ const channelOnClick = async (e) => {
     };
 };
 
-let lastSource;
-const categoryIndexes = [-1].concat(zappr.channels.filter(el => el.categorySeparator).map(category => zappr.channels.indexOf(category)));
-let currentCategory = 0;
 const isElementInViewport = (el) => {
     let rect = el.getBoundingClientRect();
     return rect.top >= 0 && rect.left >= 0 && rect.bottom <= (window.innerHeight || document.documentElement.clientHeight) && rect.right <= (window.innerWidth || document.documentElement.clientWidth);
@@ -1554,14 +1756,22 @@ document.querySelector("#loading").animate({
     fill: "forwards"
 });
 
-if (fastChannelsPresent) {
-    document.querySelector(".source-header .previous").addEventListener("click", () => {
-        virtualList.scrollToIndex(currentCategory === 1 ? 0 : categoryIndexes[currentCategory - 1], true, true);
+const prevSourceBtn = document.querySelector(".source-header .previous");
+const nextSourceBtn = document.querySelector(".source-header .next");
+if (prevSourceBtn) {
+    prevSourceBtn.addEventListener("click", () => {
+        if (categoryIndexes.length > 1) {
+            virtualList.scrollToIndex(currentCategory === 1 ? 0 : categoryIndexes[currentCategory - 1], true, true);
+        }
     });
-    document.querySelector(".source-header .next").addEventListener("click", () => {
-        virtualList.scrollToIndex(categoryIndexes[currentCategory + 1], true, true);
+}
+if (nextSourceBtn) {
+    nextSourceBtn.addEventListener("click", () => {
+        if (categoryIndexes.length > 1) {
+            virtualList.scrollToIndex(categoryIndexes[currentCategory + 1], true, true);
+        }
     });
-};
+}
 
 const adultChannelConfirmation = async (night = false) => {
     createModal({
@@ -1840,7 +2050,8 @@ const updateRestartablePrograms = async (manual = false) => {
 };
 
 const selectChannel = async (channel, zapping, scroll = false) => {
-    document.querySelector("input").value = "";
+    const searchInput = document.querySelector("#search-input input");
+    if (searchInput) searchInput.value = "";
     document.querySelector("#search-results").style.display = "none";
     document.querySelector("#channels").style.display = "block";
     document.querySelector("#search").innerHTML = "";
@@ -1934,7 +2145,8 @@ const toggleNightAdultChannelsStyle = () => {
 toggleNightAdultChannelsStyle();
 
 const keydownHandler = (e) => {
-    if (document.activeElement != document.querySelector("input")) {
+    const activeTag = document.activeElement?.tagName;
+    if (activeTag !== "INPUT" && activeTag !== "SELECT" && activeTag !== "TEXTAREA") {
         if (e.code === "Escape" && document.querySelector(".modal") != null && document.querySelector(".modal").classList.contains("is-visible")) window.zappr.closeModal();
 
         if (["Backspace", "Delete", "NumpadEnter", "Enter", "Escape", "PageUp", "PageDown"].includes(e.code) || e.key === "." || e.code.startsWith("Digit") || (e.code.startsWith("Numpad") && e.code.length === 7)) {
@@ -2029,7 +2241,8 @@ const keydownHandler = (e) => {
 
         if (e.code === "PageUp" || e.code === "PageDown") {
             if (currentlyPlaying === "") {
-                selectChannel(1);
+                const firstChannel = document.querySelector(".channel");
+                if (firstChannel) selectChannel(firstChannel);
             } else {
                 const firstChannel = document.querySelectorAll(".channel")[0];
                 const lastChannel = document.querySelectorAll(".channel")[document.querySelectorAll(".channel").length - 1];
@@ -2045,12 +2258,15 @@ const keydownHandler = (e) => {
                     target = e.code === "PageUp" ? currentlyPlaying.previousElementSibling : currentlyPlaying.nextElementSibling;
                 };
 
-                if (target.classList.contains("hbbtv-container")) {
-                    target = target.querySelector(".channel");
-                } else if (target.classList.contains("hbbtv-enabler")) {
-                    target = target.parentElement.nextElementSibling;
-                } else if (target.classList.contains("category")) {
-                    target = e.code === "PageUp" ? target.previousElementSibling : target.nextElementSibling;
+                if (target) {
+                    if (target.classList.contains("hbbtv-container")) {
+                        target = target.querySelector(".channel");
+                    } else if (target.classList.contains("hbbtv-enabler")) {
+                        target = target.parentElement.nextElementSibling;
+                    } else if (target.classList.contains("category") || target.classList.contains("channel-category")) {
+                        target = e.code === "PageUp" ? target.previousElementSibling : target.nextElementSibling;
+                        if (target && target.classList.contains("hbbtv-container")) target = target.querySelector(".channel");
+                    };
                 };
 
                 if (target != undefined) {
@@ -2203,6 +2419,115 @@ if (new URLSearchParams(location.search).get("androidtv") === null) {
     });
 };
 
+let epgIntervalStarted = false;
+const loadEPGForCountry = async (countryCode) => {
+    const countryMeta = countries[countryCode] || {};
+    const toast = document.querySelector(".toast-notification-container");
+    if (!countryMeta.hasEpg || !countryMeta.location) {
+        window.zappr.epg = {};
+        if (toast) {
+            toast.classList.remove("visible");
+            toast.setAttribute("hidden", "");
+        }
+        return;
+    }
+
+    if (toast) toast.removeAttribute("hidden");
+    await fetch(getEPGURL(`${countryMeta.location}/national`))
+        .then(response => response.json())
+        .then(async json => {
+            window.zappr.nationalEPG = json;
+            const region = localStorage.getItem("region");
+            if (region != null && region != "national") {
+                await fetch(getEPGURL(`${countryMeta.location}/regional/${region}`))
+                    .then(response => response.json())
+                    .then(regJson => {
+                        window.zappr.regionalEPG = regJson;
+                        window.zappr.epg = merge({}, window.zappr.nationalEPG, window.zappr.regionalEPG);
+                    })
+                    .catch(() => window.zappr.epg = window.zappr.nationalEPG);
+            } else {
+                window.zappr.epg = window.zappr.nationalEPG;
+            }
+
+            updateCurrentlyPlayingEPG();
+            if (!epgIntervalStarted) {
+                epgIntervalStarted = true;
+                const now = DateTime.now();
+                const nextQuarter = Math.ceil(now.second / 15) * 15;
+                const secondTarget = nextQuarter === 60 ? now.plus({ minutes: 1 }).set({ second: 0, millisecond: 0 }) : now.set({ second: nextQuarter, millisecond: 0 });
+                const delay = secondTarget.ts - now.ts;
+                setTimeout(() => {
+                    updateCurrentlyPlayingEPG();
+                    setInterval(updateCurrentlyPlayingEPG, 15000);
+                }, delay);
+            }
+            if (toast) {
+                toast.classList.remove("visible");
+                setTimeout(() => toast.setAttribute("hidden", ""), 500);
+            }
+        })
+        .catch(e => {
+            console.warn(`Can't find EPG: ${e.stack}`);
+            if (toast) toast.setAttribute("hidden", "");
+            updateCurrentlyPlayingEPG();
+            window.zappr.epg = {};
+        });
+};
+
+const switchCountry = async (newCountry) => {
+    if (!countries[newCountry]) return;
+    selectedCountry = newCountry;
+    localStorage.setItem("country", newCountry);
+
+    // Sync settings country & region dropdowns
+    if (countryDropdown) {
+        countryDropdown.value = newCountry;
+        const prevSelected = countryDropdown.querySelector("[selected]");
+        if (prevSelected) prevSelected.removeAttribute("selected");
+        const opt = countryDropdown.querySelector(`option[value="${newCountry}"]`);
+        if (opt) opt.setAttribute("selected", "");
+        updateSelectWidth(countryDropdown);
+    }
+    if (countryFilterDropdown) {
+        countryFilterDropdown.value = newCountry;
+    }
+
+    populateRegionDropdown(newCountry);
+    const regionEl = document.querySelector("#region");
+    if (regionEl && regionEl.tagName === "SELECT") {
+        updateSelectWidth(regionEl);
+        if (regionEl.value && !regionEl.hasAttribute("hidden")) {
+            selectedRegion = regionEl.value;
+            localStorage.setItem("region", selectedRegion);
+        } else {
+            selectedRegion = null;
+            localStorage.removeItem("region");
+        }
+    }
+
+    // Reset active search & EPG panel
+    const searchInput = document.querySelector("#search-input input");
+    if (searchInput) searchInput.value = "";
+    document.querySelector("#search-results").style.display = "none";
+    document.querySelector("#search-results").innerHTML = "";
+    document.querySelector("#search").innerHTML = "";
+    document.querySelector("#channels").style.display = "block";
+    document.querySelector("#channels-column").classList.remove("epg-visible", "epg-expanded", "search-visible");
+    currentlyPlaying = "";
+
+    await fetchCountryData(newCountry, localStorage.getItem("region"));
+    const newHeights = computeChannelHeights(zappr.channels);
+    virtualList.setItems(zappr.channels, newHeights);
+    await loadEPGForCountry(newCountry);
+};
+
+if (countryFilterDropdown) {
+    countryFilterDropdown.addEventListener("change", e => {
+        switchCountry(e.target.value);
+    });
+}
+
 document.querySelector("#save-and-reload").addEventListener("click", () => {
     localStorage.setItem("region", new URLSearchParams(location.search).get("androidtv") === null ? document.querySelector("#region").value : document.querySelector("#region input:checked").value);
     location.reload();
@@ -2249,8 +2574,9 @@ window.zappr.copyInfo = () => {
 let searchUpdateLastCallTime = 0;
 let searchUpdateTimeoutID = null;
 
-document.querySelector("input").addEventListener("input", e => {
+document.querySelector("#search-input input").addEventListener("input", e => {
     const search = new DOMParser().parseFromString(e.target.value.toLowerCase(), "text/html").documentElement.innerText.trim();
+    const cssSafeSearch = typeof CSS !== "undefined" && CSS.escape ? CSS.escape(search) : search.replaceAll('"', '\\"');
     const now = Date.now();
     const elapsed = now - searchUpdateLastCallTime;
     const wait = Math.max(0, 500 - elapsed);
@@ -2265,19 +2591,19 @@ document.querySelector("input").addEventListener("input", e => {
             document.querySelector("#search-results").innerHTML = elements.map(el => generateChannelHTML(el)).join("");
             document.querySelectorAll("#search-results .channel, #search-results .hbbtv-enabler").forEach(el => el.addEventListener("click", channelOnClick));
             updateCurrentlyPlayingEPG();
-            document.querySelector("#search").innerHTML = `#channels > .channel:not([data-lowercase-name*="${search}"]), #channels > .hbbtv-container > .channel:not([data-lowercase-name*="${search}"], :has(+ .hbbtv-enabler + .hbbtv-channels > .channel[data-lowercase-name*="${search}"])), #channels > .hbbtv-container > .channel:not([data-lowercase-name*="${search}"], :has(+ .hbbtv-enabler + .hbbtv-channels > .channel[data-lowercase-name*="${search}"])) + .hbbtv-enabler, .hbbtv-mosaic:not([data-lowercase-name*="${search}"], :has(+ .hbbtv-channels > .channel[data-lowercase-name*="${search}"])), .channel:not([data-lowercase-name*="${search}"]) + .hbbtv-enabler + .hbbtv-channels .channel:not([data-lowercase-name*="${search}"]), .hbbtv-mosaic:not([data-lowercase-name*="${search}"]) + .hbbtv-channels .channel:not([data-lowercase-name*="${search}"]), .channel:not([data-lowercase-name*="${search}"]) + .hbbtv-enabler + .hbbtv-channels .category, .hbbtv-mosaic:not([data-lowercase-name*="${search}"]) + .hbbtv-channels .category {
+            document.querySelector("#search").innerHTML = `#channels > .channel:not([data-lowercase-name*="${cssSafeSearch}"]), #channels > .hbbtv-container > .channel:not([data-lowercase-name*="${cssSafeSearch}"], :has(+ .hbbtv-enabler + .hbbtv-channels > .channel[data-lowercase-name*="${cssSafeSearch}"])), #channels > .hbbtv-container > .channel:not([data-lowercase-name*="${cssSafeSearch}"], :has(+ .hbbtv-enabler + .hbbtv-channels > .channel[data-lowercase-name*="${cssSafeSearch}"])) + .hbbtv-enabler, .hbbtv-mosaic:not([data-lowercase-name*="${cssSafeSearch}"], :has(+ .hbbtv-channels > .channel[data-lowercase-name*="${cssSafeSearch}"])), .channel:not([data-lowercase-name*="${cssSafeSearch}"]) + .hbbtv-enabler + .hbbtv-channels .channel:not([data-lowercase-name*="${cssSafeSearch}"]), .hbbtv-mosaic:not([data-lowercase-name*="${cssSafeSearch}"]) + .hbbtv-channels .channel:not([data-lowercase-name*="${cssSafeSearch}"]), .channel:not([data-lowercase-name*="${cssSafeSearch}"]) + .hbbtv-enabler + .hbbtv-channels .category, .hbbtv-mosaic:not([data-lowercase-name*="${cssSafeSearch}"]) + .hbbtv-channels .category {
         display: none;
     }
-    .hbbtv-channels:has([data-lowercase-name*="${search}"]) {
+    .hbbtv-channels:has([data-lowercase-name*="${cssSafeSearch}"]) {
         height: var(--scroll-height);
         border-bottom: 2px #373737 solid;
     }
-    .hbbtv-container:has(.hbbtv-channels [data-lowercase-name*="${search}"]) > .channel + .hbbtv-enabler {
+    .hbbtv-container:has(.hbbtv-channels [data-lowercase-name*="${cssSafeSearch}"]) > .channel + .hbbtv-enabler {
         height: 2.5rem;
         padding: 0.5rem 0 0.5rem 1rem;
         border-bottom: 2px #373737 solid;
     }
-    .hbbtv-container:has(.hbbtv-channels [data-lowercase-name*="${search}"]) .hbbtv-enabler-arrow {
+    .hbbtv-container:has(.hbbtv-channels [data-lowercase-name*="${cssSafeSearch}"]) .hbbtv-enabler-arrow {
         transform: rotate(90deg);
     }
     #channels-column .source-header {
@@ -2295,7 +2621,7 @@ document.querySelector("input").addEventListener("input", e => {
     }, wait);
 });
 document.querySelector("#search-icon").addEventListener("click", () => {
-    if (!document.querySelector("#channels-column").classList.contains("search-visible")) document.querySelector("input").focus();
+    if (!document.querySelector("#channels-column").classList.contains("search-visible")) document.querySelector("#search-input input").focus();
     document.querySelector("#channels-column").classList.toggle("search-visible");
 });
 
@@ -2330,62 +2656,26 @@ if (new URLSearchParams(location.search).get("lcn") != null) {
     selectChannel(new URLSearchParams(location.search).get("lcn"));
 };
 
-fetch(getEPGURL(`${countries[selectedCountry].location}/national`))
-    .then(response => response.json())
-    .then(async json => {
-        window.zappr.nationalEPG = json;
+loadEPGForCountry(selectedCountry);
 
-        if (localStorage.getItem("region") != null && localStorage.getItem("region") != "national") {
-            await fetch(getEPGURL(`${countries[selectedCountry].location}/regional/${localStorage.getItem("region")}`))
-                .then(response => response.json())
-                .then(json => {
-                    window.zappr.regionalEPG = json;
-                    window.zappr.epg = merge({}, window.zappr.nationalEPG, window.zappr.regionalEPG);
-                })
-                .catch(() => window.zappr.epg = window.zappr.nationalEPG);
-        } else {
-            window.zappr.epg = window.zappr.nationalEPG;
-        };
-
-        updateCurrentlyPlayingEPG();
-        const now = DateTime.now();
-        const nextQuarter = Math.ceil(now.second / 15) * 15;
-        const secondTarget = nextQuarter === 60 ? now.plus({ minutes: 1 }).set({ second: 0, millisecond: 0 }) : now.set({ second: nextQuarter, millisecond: 0 });
-        const delay = secondTarget.ts - now.ts;
-        setTimeout(() => {
-            updateCurrentlyPlayingEPG();
-            setInterval(updateCurrentlyPlayingEPG, 15000);
-        }, delay);
-        document.querySelector(".toast-notification-container").classList.remove("visible");
-        setTimeout(() => document.querySelector(".toast-notification-container").setAttribute("hidden", ""), 500);
-    })
-    .catch(e => {
-        console.warn(`Can't find EPG: ${e.stack}`);
-        document.querySelector(".toast-notification-container").setAttribute("hidden", "");
-        updateCurrentlyPlayingEPG();
-        const now = DateTime.now();
-        const nextQuarter = Math.ceil(now.second / 15) * 15;
-        const secondTarget = nextQuarter === 60 ? now.plus({ minutes: 1 }).set({ second: 0, millisecond: 0 }) : now.set({ second: nextQuarter, millisecond: 0 });
-        const delay = secondTarget.ts - now.ts;
-        setTimeout(() => {
-            updateCurrentlyPlayingEPG();
-            setInterval(updateCurrentlyPlayingEPG, 15000);
-        }, delay);
-        window.zappr.epg = {};
-    });
-
-setTimeout(() => document.querySelector(".toast-notification-container").classList.add("visible"), 1000);
+if (countries[selectedCountry]?.hasEpg) {
+    setTimeout(() => document.querySelector(".toast-notification-container").classList.add("visible"), 1000);
+}
 setInterval(async () => {
-    window.zappr.nationalEPG = await fetch(getEPGURL(`${countries[selectedCountry].location}/national`))
-        .then(response => response.json());
+    const countryMeta = countries[selectedCountry] || {};
+    if (!countryMeta.hasEpg || !countryMeta.location) return;
+    window.zappr.nationalEPG = await fetch(getEPGURL(`${countryMeta.location}/national`))
+        .then(response => response.json())
+        .catch(() => window.zappr.nationalEPG);
 
     if (localStorage.getItem("region") != null && localStorage.getItem("region") != "national") {
-        await fetch(getEPGURL(`${countries[selectedCountry].location}/regional/${localStorage.getItem("region")}`))
+        await fetch(getEPGURL(`${countryMeta.location}/regional/${localStorage.getItem("region")}`))
             .then(response => response.json())
             .then(json => {
                 window.zappr.regionalEPG = json;
                 window.zappr.epg = merge({}, window.zappr.nationalEPG, window.zappr.regionalEPG);
-            });
+            })
+            .catch(() => {});
     } else {
         window.zappr.epg = window.zappr.nationalEPG;
     };

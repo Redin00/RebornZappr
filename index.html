@@ -30,7 +30,7 @@
                 height: 0 !important;
             }
             @media screen and (max-width: 100vh) {
-                #channels, #search-results, #epg {
+                #country-bar, #channels, #search-results, #epg {
                     margin-top: 0% !important;
                 }
                 #tv {
@@ -166,7 +166,7 @@
                 pointer-events: none !important;
                 user-select: none !important;
             }
-            .channel.hbbtv-app, [data-translation-id="language"], #language, [data-translation-id="country"], #country {
+            .channel.hbbtv-app, [data-translation-id="language"], #language, [data-translation-id="country"], #country, #country-bar {
                 display: none;
             }
             #settings {
@@ -260,6 +260,11 @@
         </div>
         <div class="columns">
             <div class="column is-one-third-widescreen is-one-quarter-fullhd is-two-fifths-desktop is-two-fifths-tablet p-0" id="channels-column">
+                <div id="country-bar">
+                    <label for="country-filter" data-translation-id="countryFilterLabel"></label>
+                    <select id="country-filter"></select>
+                    <span id="country-channel-count"></span>
+                </div>
                 <div id="channels" class="menu" tabindex="-1">
                     <div id="urgent-alerts" class="header active">Benvenuto su RebornZappr! Qui troverai tutti i canali non più disponibili sulla versione originale! Evvai!</div>
                     <div class="source-header first-source header">

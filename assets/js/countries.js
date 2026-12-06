@@ -1,8 +1,11 @@
 export default {
     it: {
         name: "Italia",
+        flag: "🇮🇹",
         location: "it/dtt",
         nationalBase: false,
+        hasFast: true,
+        hasEpg: true,
         regions: {
             "Nord Italia": {
                 bolzano: "Bolzano",
@@ -32,5 +35,18 @@ export default {
                 sicilia: "Sicilia"
             }
         }
+    },
+    uk: {
+        name: "United Kingdom",
+        flag: "🇬🇧",
+        location: "uk/freeview",
+        nationalBase: false,
+        hasFast: false,
+        hasEpg: false,
+        regions: {
+            "England": {
+                london: "London"
+            }
+        }
     }
-}
+};
