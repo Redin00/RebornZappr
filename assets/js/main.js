@@ -137,13 +137,46 @@ Object.keys(locales).forEach(lang => {
 });
 
 const countryDropdown = document.querySelector("#country");
-const countryFilterDropdown = document.querySelector("#country-filter");
+const countryPickerBtn = document.querySelector("#country-picker-btn");
+const countryPickerCurrent = document.querySelector("#country-picker-current");
+const countryPickerDropdown = document.querySelector("#country-picker-dropdown");
+const countrySearchInput = document.querySelector("#country-search-input");
+const countryPickerList = document.querySelector("#country-picker-list");
+
+const getCountryLabel = (code) => {
+    const c = countries[code];
+    if (!c) return code.toUpperCase();
+    return `${c.flag ? `${c.flag} ` : ""}${c.name}`;
+};
+
+const updateCountryPickerCurrent = (code) => {
+    if (countryPickerCurrent) {
+        countryPickerCurrent.textContent = getCountryLabel(code);
+    }
+};
+
+const renderCountryPickerList = (query = "") => {
+    if (!countryPickerList) return;
+    const q = query.trim().toLowerCase();
+    const matches = sortedCountryEntries.filter(([code, value]) =>
+        !q || value.name.toLowerCase().includes(q) || code.toLowerCase().includes(q)
+    );
+    countryPickerList.innerHTML = matches.map(([code, value]) => {
+        const label = `${value.flag ? `${value.flag} ` : ""}${value.name}`;
+        const countText = value.iptvCount && !value.location ? `${value.iptvCount}` : "";
+        return `<button type="button" class="country-option${code === selectedCountry ? " selected" : ""}" data-country="${escapeHTML(code)}" role="option" aria-selected="${code === selectedCountry}">
+            <span class="country-option-name">${escapeHTML(label)}</span>
+            ${countText ? `<span class="country-option-count">${countText}</span>` : ""}
+        </button>`;
+    }).join("");
+};
+
 sortedCountryEntries.forEach(([country, value]) => {
     const label = `${value.flag ? `${value.flag} ` : ""}${value.name}`;
-    const filterLabel = value.iptvCount && !value.location ? `${label} (${value.iptvCount})` : label;
     countryDropdown.insertAdjacentHTML("beforeend", `<option value="${country}" ${country === selectedCountry ? "selected" : ""}>${escapeHTML(label)}</option>`);
-    countryFilterDropdown.insertAdjacentHTML("beforeend", `<option value="${country}" ${country === selectedCountry ? "selected" : ""}>${escapeHTML(filterLabel)}</option>`);
 });
+updateCountryPickerCurrent(selectedCountry);
+renderCountryPickerList();
 
 const populateRegionDropdown = (countryCode) => {
     const regionEl = document.querySelector("#region");
@@ -190,6 +223,9 @@ languageDropdown.addEventListener("change", e => {
     });
     const noRegOpt = document.querySelector('#region option[value="national"]');
     if (noRegOpt) noRegOpt.textContent = locale["noRegion"];
+    const curSrcEl = document.querySelector(".source-header .current-source");
+    if (curSrcEl && currentCategory === 0) curSrcEl.innerText = getMainSourceLabel(selectedCountry);
+    updateSelectWidth(languageDropdown);
 });
 populateRegionDropdown(selectedCountry);
 countryDropdown.addEventListener("change", e => {
@@ -218,11 +254,10 @@ document.querySelectorAll("[data-translation-id], [data-translation-hide]").forE
 });
 
 const urgentAlerts = document.querySelector("#urgent-alerts");
-const welcomeMessage = "Benvenuto su RebornZappr! Qui troverai tutti i canali non più disponibili sulla versione originale! Evvai!";
 
 if (urgentAlerts) {
     urgentAlerts.classList.add("active");
-    urgentAlerts.innerHTML = welcomeMessage;
+    urgentAlerts.innerHTML = locale["urgentWelcome"];
 }
 
 if (zappr.config?.urgentalerts?.host && !zappr.config.urgentalerts.host.includes("zappr.stream")) {
@@ -510,7 +545,7 @@ if (new URLSearchParams(location.search).get("androidtv") != null) {
         document.querySelector("#overlays").classList.add("full-width");
     });
 
-    document.querySelector("#region").outerHTML = `<div class="region national"><input type="radio" value="national" id="national" name="region"><label for="national">Nessuna (solo canali nazionali)</label></div><div id="region">${document.querySelector("#region").innerHTML}</div>`;
+    document.querySelector("#region").outerHTML = `<div class="region national"><input type="radio" value="national" id="national" name="region"><label for="national">${escapeHTML(locale["noRegion"])}</label></div><div id="region">${document.querySelector("#region").innerHTML}</div>`;
     document.querySelectorAll("#region option").forEach(el => {
         if (el.value === "national") el.remove()
         else el.outerHTML = `<div class="region"><input type="radio" value="${el.value}" id="${el.value}" name="region"><label for="${el.value}">${el.innerText}</label></div>`
@@ -606,21 +641,21 @@ const loadStream = async ({ type, url, api = false, name, lcn, logo, fullLogo, r
         if (!feed && fallbackType === null) {
             if (player.error().code === 2 && http) {
                 createModal({
-                    title: "Canali HTTP non attivi",
-                    text: `Questo è un canale di tipo HTTP. Clicca su "Attiva" qui sotto e segui le istruzioni per attivare la visione di questo tipo di canale.`,
+                    title: locale["httpModalTitle"],
+                    text: locale["httpModalText"],
                     buttons: [{
                         type: "primary",
                         href: `/mixed${
                             navigator.userAgent.includes("Firefox") ? "#firefox" :
                                 navigator.userAgent.includes("Android") ? "#android" : ""
                         }`,
-                        text: "Attiva",
+                        text: locale["enable"],
                         newtab: true
                     },
                     {
                         type: "secondary",
                         href: "javascript:window.zappr.closeModal();",
-                        text: "Annulla"
+                        text: locale["cancel"]
                     }]
                 });
             } else if (player.error().code === 4) {
@@ -818,23 +853,23 @@ const loadStream = async ({ type, url, api = false, name, lcn, logo, fullLogo, r
 
         if (!window.zappr.popupPlayer) {
             createModal({
-                title: "Accesso ai popup negato",
-                text: `Il tuo browser non ha permesso a Zappr di aprire una finestra popup per la visione di <b>${name}</b>. Per vedere il canale, devi dare il permesso a Zappr di poter aprire finestre popup, oppure puoi aprire la finestra sottoforma di una nuova scheda e vedere il canale lì.`,
+                title: locale["popupModalTitle"],
+                text: locale["popupModalText"].replace("{name}", escapeHTML(name)),
                 buttons: [{
                     type: "primary",
                     href: url,
                     newtab: true,
-                    text: "Apri in una nuova finestra"
+                    text: locale["openInNewTab"]
                 },
                 {
                     type: "secondary",
                     href: "javascript:window.zappr.closeModal();",
-                    text: "Chiudi"
+                    text: locale["close"]
                 }]
             });
         };
         window.addEventListener("unload", () => window.zappr.popupPlayer.close());
-        document.querySelector("#overlays").insertAdjacentHTML("afterbegin", `<a href="#" id="reopen-window"><svg xmlns="http://www.w3.org/2000/svg" width="2rem" height="2rem" viewBox="0 0 24 24"><path fill="#fff" d="M5 21q-.825 0-1.412-.587T3 19V5q0-.825.588-1.412T5 3h6q.425 0 .713.288T12 4t-.288.713T11 5H5v14h14v-6q0-.425.288-.712T20 12t.713.288T21 13v6q0 .825-.587 1.413T19 21zM19 6.4L10.4 15q-.275.275-.7.275T9 15t-.275-.7t.275-.7L17.6 5H15q-.425 0-.712-.288T14 4t.288-.712T15 3h5q.425 0 .713.288T21 4v5q0 .425-.288.713T20 10t-.712-.288T19 9z"/></svg>Riapri player</a>`);
+        document.querySelector("#overlays").insertAdjacentHTML("afterbegin", `<a href="#" id="reopen-window"><svg xmlns="http://www.w3.org/2000/svg" width="2rem" height="2rem" viewBox="0 0 24 24"><path fill="#fff" d="M5 21q-.825 0-1.412-.587T3 19V5q0-.825.588-1.412T5 3h6q.425 0 .713.288T12 4t-.288.713T11 5H5v14h14v-6q0-.425.288-.712T20 12t.713.288T21 13v6q0 .825-.587 1.413T19 21zM19 6.4L10.4 15q-.275.275-.7.275T9 15t-.275-.7t.275-.7L17.6 5H15q-.425 0-.712-.288T14 4t.288-.712T15 3h5q.425 0 .713.288T21 4v5q0 .425-.288.713T20 10t-.712-.288T19 9z"/></svg>${escapeHTML(locale["reopenPlayer"])}</a>`);
         document.querySelector("#reopen-window").addEventListener("click", () => {
             if (window.zappr.popupPlayer.closed) document.querySelector(".channel.watching").click()
             else window.zappr.popupPlayer.focus();
@@ -1245,7 +1280,7 @@ zappr.ratios = {};
 const returnErrorMessage = (errorCode) => {
     return ({
         "not-working": locale["disabledNotWorking"],
-        "http-ios": "Questo è un canale HTTP, una tipologia di canale che non è visibile su iOS.",
+        "http-ios": locale["disabledHttpIos"],
         "geoblock": locale["disabledGeoblock"]
     })[errorCode];
 };
@@ -1448,27 +1483,73 @@ const fetchCountryData = async (countryCode, regionCode) => {
         zappr.ratios = {};
     }
 
+const isSamsungChannel = (ch) => {
+    const url = (ch.url || "").toLowerCase();
+    const logo = (ch.logo || "").toLowerCase();
+    return url.includes("jmp2.uk/sam-") || logo.includes("samsungcloud.tv") || url.includes("samsungtvplus");
+};
+
+const isPlutoChannel = (ch) => {
+    const url = (ch.url || "").toLowerCase();
+    const logo = (ch.logo || "").toLowerCase();
+    return url.includes("jmp2.uk/plu-") || url.includes("pluto.tv") || logo.includes("images.pluto.tv");
+};
+
+const getMainSourceLabel = (countryCode = selectedCountry) => {
+    const meta = countries[countryCode];
+    if (meta && meta.location) return locale["mainSource"];
+    return meta ? meta.name : locale["mainSource"];
+};
+
     if (countryMeta.hasIptv) {
         await fetch(getIPTVChannelsURL(countryCode))
             .then(response => response.ok ? response.json() : null)
             .then(iptvData => {
                 if (!iptvData || !Array.isArray(iptvData.channels) || iptvData.channels.length === 0) return;
+
+                const hasExistingSamsung = window.zappr.channels.some(ch => ch.categorySeparator === "Samsung TV Plus");
+                const hasExistingPluto = window.zappr.channels.some(ch => ch.categorySeparator === "Pluto TV");
+                const samsungChannels = [];
+                const plutoChannels = [];
+                const regularChannels = [];
+
+                for (const ch of iptvData.channels) {
+                    const entry = { ...ch, iptvOrg: true };
+                    if (isSamsungChannel(entry)) samsungChannels.push(entry);
+                    else if (isPlutoChannel(entry)) plutoChannels.push(entry);
+                    else regularChannels.push(entry);
+                }
+
                 if (window.zappr.channels.length > 0) {
                     const maxExistingLcn = window.zappr.channels.reduce((max, ch) => (typeof ch.lcn === "number" && ch.lcn > max ? ch.lcn : max), 4999);
-                    const baseLcn = Math.max(5000, maxExistingLcn + 1);
-                    window.zappr.channels.push({
-                        categorySeparator: locale["iptvOrgSource"],
-                        id: "iptv-org"
-                    });
-                    const appended = iptvData.channels.map((ch, idx) => ({
-                        ...ch,
-                        lcn: baseLcn + idx,
-                        iptvOrg: true
-                    }));
-                    window.zappr.channels = window.zappr.channels.concat(appended);
+                    let nextLcn = Math.max(5000, maxExistingLcn + 1);
+                    const assignLcns = (list) => list.map(ch => ({ ...ch, lcn: nextLcn++ }));
+
+                    if (regularChannels.length > 0) {
+                        window.zappr.channels.push({ categorySeparator: locale["iptvOrgSource"], id: "iptv-org" });
+                        window.zappr.channels = window.zappr.channels.concat(assignLcns(regularChannels));
+                    }
+                    if (!hasExistingSamsung && samsungChannels.length > 0) {
+                        window.zappr.channels.push({ categorySeparator: "Samsung TV Plus", id: "samsung-tv-plus" });
+                        window.zappr.channels = window.zappr.channels.concat(assignLcns(samsungChannels));
+                    }
+                    if (!hasExistingPluto && plutoChannels.length > 0) {
+                        window.zappr.channels.push({ categorySeparator: "Pluto TV", id: "pluto-tv" });
+                        window.zappr.channels = window.zappr.channels.concat(assignLcns(plutoChannels));
+                    }
                     fastChannelsPresent = true;
                 } else {
-                    window.zappr.channels = iptvData.channels.map(ch => ({ ...ch, iptvOrg: true }));
+                    window.zappr.channels = regularChannels;
+                    if (samsungChannels.length > 0) {
+                        window.zappr.channels.push({ categorySeparator: "Samsung TV Plus", id: "samsung-tv-plus" });
+                        window.zappr.channels = window.zappr.channels.concat(samsungChannels);
+                        fastChannelsPresent = true;
+                    }
+                    if (plutoChannels.length > 0) {
+                        window.zappr.channels.push({ categorySeparator: "Pluto TV", id: "pluto-tv" });
+                        window.zappr.channels = window.zappr.channels.concat(plutoChannels);
+                        fastChannelsPresent = true;
+                    }
                 }
             })
             .catch(err => {
@@ -1487,7 +1568,7 @@ const fetchCountryData = async (countryCode, regionCode) => {
             sourceHeader.classList.add("first-source");
             sourceHeader.classList.remove("last-source");
             const curSrcEl = sourceHeader.querySelector(".current-source");
-            if (curSrcEl) curSrcEl.innerText = locale["mainSource"];
+            if (curSrcEl) curSrcEl.innerText = getMainSourceLabel(countryCode);
         } else {
             sourceHeader.setAttribute("hidden", "");
         }
@@ -1657,7 +1738,7 @@ const channelOnClick = async (e) => {
                                 ${entry.description ? `<div class="epg-description">
                                     <p>${entry.description}</p>
                                 </div>` : ""}
-                                <div class="epg-buttons">${entry.link ? `<a class="epg-watch" href="${entry.link}"><img src="${new URL("/assets/icons/play.svg", import.meta.url)}">Guarda</a>` : ""}</div>
+                                <div class="epg-buttons">${entry.link ? `<a class="epg-watch" href="${entry.link}"><img src="${new URL("/assets/icons/play.svg", import.meta.url)}">${escapeHTML(locale["watch"])}</a>` : ""}</div>
                             </div>
                         </div>
                     </div>`
@@ -1698,7 +1779,7 @@ const sourceHeaderOnScroll = () => {
     requestAnimationFrame(() => {
         const firstVisibleElement = new URLSearchParams(location.search).get("androidtv") === null ? Array.from(document.querySelectorAll("*:not(.hbbtv-channels) > .channel")).filter(el => isElementInViewport(el))[0] : document.querySelectorAll("*:not(.hbbtv-channels) > .channel")[document.querySelectorAll("*:not(.hbbtv-channels) > .channel").length - 1];
         if (firstVisibleElement) {
-            const currentSource = firstVisibleElement.dataset.category ? firstVisibleElement.dataset.category : locale["mainSource"];
+            const currentSource = firstVisibleElement.dataset.category ? firstVisibleElement.dataset.category : getMainSourceLabel();
             if (lastSource != currentSource) {
                 document.querySelector(".current-source").innerText = currentSource;
                 lastSource = currentSource;
@@ -1775,19 +1856,17 @@ if (nextSourceBtn) {
 
 const adultChannelConfirmation = async (night = false) => {
     createModal({
-        title: "Attenzione!",
-        text: `${night ? `In questa fascia oraria (23:00 - 07:00), questo canale potrebbe trasmettere contenuti vietati ai minori di 18 anni.`
-            : `Questo canale trasmette contenuti vietati ai minori di 18 anni.`}
-            <br><br>Cliccando sul pulsante <b>Continua</b> qui sotto, confermi di essere consapevole della natura del materiale trasmesso e di avere l'età necessaria per poter guardarlo. Inoltre, accetti di assumerti la piena responsabilità della visione di questo canale, esonerando Zappr e i suoi affiliati da qualsiasi conseguenza derivante da un uso improprio o non autorizzato.<br><br><b>Continuare?</b>`,
+        title: locale["warning"],
+        text: night ? locale["adultNightText"] : locale["adultText"],
         buttons: [{
             type: "primary",
             href: "#",
-            text: "Continua"
+            text: locale["continue"]
         },
         {
             type: "secondary",
             href: "javascript:window.zappr.closeModal();",
-            text: "Annulla"
+            text: locale["cancel"]
         }]
     });
 
@@ -1903,10 +1982,10 @@ let manualRestart = {
                         };
                         player.on("loadeddata", seekToStart);
                     } else {
-                        alert("Impossibile effettuare il restart. Se il programma è iniziato da poco prova ad aspettare qualche minuto.");
+                        alert(locale["restartUnavailable"]);
                     };
                 } else {
-                    alert("Impossibile effettuare il restart. Se il programma è iniziato da poco prova ad aspettare qualche minuto.");
+                    alert(locale["restartUnavailable"]);
                 };
                 
                 break;
@@ -2216,7 +2295,10 @@ const keydownHandler = (e) => {
         };
 
         if (multipleChannelSelection) {
-            controlsElement.innerHTML = `<b>Premi ${matchedChannel.map((channel, index) => `${index + 1} per ${channel.name}`).join(",<br>")}<br>oppure Esc per annullare</b>`;
+            const optionsStr = matchedChannel.map((channel, index) =>
+                locale["lcnMultiFor"].replace("{index}", index + 1).replace("{name}", escapeHTML(channel.name))
+            ).join(",<br>");
+            controlsElement.innerHTML = locale["lcnMultiPrompt"].replace("{options}", optionsStr);
 
             if (e.code.startsWith("Digit") || (e.code.startsWith("Numpad") && e.code.length === 7)) {
                 const number = e.code.startsWith("Digit") ? e.key : e.code.replaceAll("Numpad", "");
@@ -2226,14 +2308,14 @@ const keydownHandler = (e) => {
                     selectChannel(document.querySelector(`.channel[data-name="${matchedChannel[number - 1].name}"][data-lcn="${matchedChannel[number - 1].lcn}"]`));
                     lcnTypingElement.style.display = "none";
                     lcnTypedElement.innerText = "";
-                    controlsElement.innerHTML = "Invio per confermare<br>o Esc per annullare";
+                    controlsElement.innerHTML = locale["lcnTyping"];
                     typingLCN = false;
                     multipleChannelSelection = false;
                 };
             } else if (e.code === "Escape") {
                 lcnTypingElement.style.display = "none";
                 lcnTypedElement.innerText = "";
-                controlsElement.innerHTML = "Invio per confermare<br>o Esc per annullare";
+                controlsElement.innerHTML = locale["lcnTyping"];
                 typingLCN = false;
                 multipleChannelSelection = false;
             };
@@ -2384,24 +2466,19 @@ const updateSelectWidth = (e) => {
     if (target.children.length >= 1) {
         let tempSelect = document.createElement("select"),
             tempOption = document.createElement("option");
-      
-        if (target.querySelector("[selected]")) {
-            tempOption.textContent = target.querySelector("[selected]").text;
-        } else {
-            tempOption.textContent = target.querySelector("option").text;
-        }
+
+        const activeOpt = target.options?.[target.selectedIndex] || target.querySelector("[selected]") || target.querySelector("option");
+        tempOption.textContent = activeOpt ? activeOpt.textContent : "";
         tempSelect.style.cssText += `
             visibility: hidden;
             position: fixed;
         `;
         tempSelect.appendChild(tempOption);
         target.after(tempSelect);
-        
+
         const tempSelectWidth = tempSelect.getBoundingClientRect().width;
         target.style.width = `${tempSelectWidth}px`;
         tempSelect.remove();
-
-        target.innerHTML = target.innerHTML;
     };
 };
 
@@ -2489,9 +2566,8 @@ const switchCountry = async (newCountry) => {
         if (opt) opt.setAttribute("selected", "");
         updateSelectWidth(countryDropdown);
     }
-    if (countryFilterDropdown) {
-        countryFilterDropdown.value = newCountry;
-    }
+    updateCountryPickerCurrent(newCountry);
+    renderCountryPickerList(countrySearchInput ? countrySearchInput.value : "");
 
     populateRegionDropdown(newCountry);
     const regionEl = document.querySelector("#region");
@@ -2522,9 +2598,59 @@ const switchCountry = async (newCountry) => {
     await loadEPGForCountry(newCountry);
 };
 
-if (countryFilterDropdown) {
-    countryFilterDropdown.addEventListener("change", e => {
-        switchCountry(e.target.value);
+const closeCountryPicker = () => {
+    if (countryPickerDropdown) countryPickerDropdown.setAttribute("hidden", "");
+    if (countryPickerBtn) countryPickerBtn.setAttribute("aria-expanded", "false");
+};
+
+if (countryPickerBtn && countryPickerDropdown) {
+    countryPickerBtn.addEventListener("click", (e) => {
+        e.stopPropagation();
+        const isOpen = !countryPickerDropdown.hasAttribute("hidden");
+        if (isOpen) {
+            closeCountryPicker();
+        } else {
+            countryPickerDropdown.removeAttribute("hidden");
+            countryPickerBtn.setAttribute("aria-expanded", "true");
+            if (countrySearchInput) {
+                countrySearchInput.value = "";
+                renderCountryPickerList("");
+                countrySearchInput.focus();
+            }
+        }
+    });
+
+    if (countrySearchInput) {
+        countrySearchInput.addEventListener("input", (e) => {
+            renderCountryPickerList(e.target.value);
+        });
+        countrySearchInput.addEventListener("keydown", (e) => {
+            if (e.key === "Escape") {
+                closeCountryPicker();
+                countryPickerBtn.focus();
+            } else if (e.key === "Enter") {
+                const firstOption = countryPickerList?.querySelector(".country-option");
+                if (firstOption) {
+                    closeCountryPicker();
+                    switchCountry(firstOption.dataset.country);
+                }
+            }
+        });
+    }
+
+    if (countryPickerList) {
+        countryPickerList.addEventListener("click", (e) => {
+            const option = e.target.closest(".country-option");
+            if (!option) return;
+            closeCountryPicker();
+            switchCountry(option.dataset.country);
+        });
+    }
+
+    document.addEventListener("click", (e) => {
+        if (!e.target.closest("#country-picker")) {
+            closeCountryPicker();
+        }
     });
 }
 
@@ -2558,10 +2684,10 @@ window.addEventListener("appinstalled", () => {
 });
 
 window.zappr.copyInfo = () => {
-    document.querySelector(".modal .technical-info a").innerText = "Copiato!";
+    document.querySelector(".modal .technical-info a").innerText = locale["errorCopied"];
     document.querySelector(".modal .technical-info a").classList.add("copied");
     setTimeout(() => {
-        document.querySelector(".modal .technical-info a").innerText = "Copia";
+        document.querySelector(".modal .technical-info a").innerText = locale["errorCopyInfo"];
         document.querySelector(".modal .technical-info a").classList.remove("copied");
     }, 2500);
     let range = document.createRange();

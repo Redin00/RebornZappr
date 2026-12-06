@@ -261,12 +261,21 @@
         <div class="columns">
             <div class="column is-one-third-widescreen is-one-quarter-fullhd is-two-fifths-desktop is-two-fifths-tablet p-0" id="channels-column">
                 <div id="country-bar">
-                    <label for="country-filter" data-translation-id="countryFilterLabel"></label>
-                    <select id="country-filter"></select>
+                    <span class="country-bar-label" data-translation-id="countryFilterLabel"></span>
+                    <div id="country-picker">
+                        <button type="button" id="country-picker-btn" aria-haspopup="listbox" aria-expanded="false">
+                            <span id="country-picker-current"></span>
+                            <span class="country-picker-caret">▾</span>
+                        </button>
+                        <div id="country-picker-dropdown" hidden>
+                            <input type="text" id="country-search-input" data-translation-id="searchCountry" data-translation-target="placeholder" autocomplete="off">
+                            <div id="country-picker-list" role="listbox"></div>
+                        </div>
+                    </div>
                     <span id="country-channel-count"></span>
                 </div>
                 <div id="channels" class="menu" tabindex="-1">
-                    <div id="urgent-alerts" class="header active">Benvenuto su RebornZappr! Qui troverai tutti i canali non più disponibili sulla versione originale! Evvai!</div>
+                    <div id="urgent-alerts" class="header active" data-translation-id="urgentWelcome">Benvenuto su RebornZappr, il posto in cui puoi vedere i canali TV nel miglior modo possibile!</div>
                     <div class="source-header first-source header">
                         <img src="/assets/icons/previous.svg" data-translation-id="previousSource" data-translation-target="alt" class="previous">
                         <span class="current-source" data-translation-id="mainSource"></span>
