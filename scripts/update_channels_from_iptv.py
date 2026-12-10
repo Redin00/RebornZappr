@@ -33,11 +33,27 @@ import socket
 import sys
 import urllib.request
 import urllib.error
-from datetime import datetime
+from datetime import datetime, timezone
 from typing import Dict, List, Optional, Tuple, Any
 
 SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
 PROJECT_ROOT = os.path.dirname(SCRIPT_DIR)
+if SCRIPT_DIR not in sys.path:
+    sys.path.insert(0, SCRIPT_DIR)
+
+from epg_utils import (
+    build_epg_lookup,
+    fetch_bytes,
+    match_channel_to_epg_id,
+    normalize_name,
+    parse_xmltv_for_targets,
+)
+
+DEFAULT_EPG_URLS = [
+    "https://iptv-epg.org/files/epg-it.xml.gz",
+    "https://epgshare01.online/epgshare01/epg_ripper_IT1.xml.gz",
+]
+DEFAULT_EPG_OUT = os.path.join(PROJECT_ROOT, "channels", "epg", "it-dtt.json")
 
 DEFAULT_M3U_URL = "https://raw.githubusercontent.com/SuperFranky84/IPTV-Italia/main/TV"
 DEFAULT_TARGET_JSON = os.path.join(PROJECT_ROOT, "channels", "it", "dtt", "national.json")
@@ -396,6 +412,11 @@ def main():
     parser.add_argument("--override-epg", action="store_true", help="Override existing EPG with M3U tvg-id")
     parser.add_argument("--add-new", action="store_true", help="Add new channels found in M3U that do not exist in national.json")
     parser.add_argument("--no-backup", action="store_true", help="Do not create a backup file before saving")
+    parser.add_argument("--sort-lcn", action="store_true", help="Sort channels in target JSON by LCN ascending")
+    parser.add_argument("--no-epg", action="store_true", help="Skip extracting EPG schedules to JSON")
+    parser.add_argument("--epg-url", action="append", help="XMLTV EPG URL(s) to extract (defaults to M3U x-tvg-url or IT XMLTV sources)")
+    parser.add_argument("--epg-out", default=DEFAULT_EPG_OUT, help=f"Output EPG JSON path (default: {DEFAULT_EPG_OUT})")
+    parser.add_argument("--epg-hours", type=int, default=24, help="Future EPG window in hours (default: 24)")
     parser.add_argument("--verbose", action="store_true", help="Print detailed logs")
 
     args = parser.parse_args()
@@ -529,7 +550,87 @@ def main():
             added_count += 1
             print(f"  [NEW] [{new_entry.get('lcn', '-')}] {new_entry['name']}")
 
-    # 6. Save changes
+    # 6. Optional LCN sorting
+    lcn_sorted = False
+    if args.sort_lcn or added_count > 0:
+        json_channels.sort(key=lambda ch: (ch.get("lcn") is None, float(ch.get("lcn") or 0), ch.get("name", "").casefold()))
+        lcn_sorted = True
+
+    # 7. Extract EPG to static JSON (unless --no-epg)
+    epg_written = 0
+    if not args.no_epg:
+        epg_urls: List[str] = []
+        if args.epg_url:
+            epg_urls.extend(args.epg_url)
+        elif header_attrs.get("x-tvg-url"):
+            epg_urls.extend(u.strip() for u in header_attrs["x-tvg-url"].split(",") if u.strip())
+        for u in DEFAULT_EPG_URLS:
+            if u not in epg_urls:
+                epg_urls.append(u)
+
+        now_ms = int(datetime.now(timezone.utc).timestamp() * 1000)
+        min_ms = now_ms - 2 * 3600 * 1000
+        max_ms = now_ms + args.epg_hours * 3600 * 1000
+
+        merged_names: Dict[str, List[str]] = {}
+        merged_progs: Dict[str, List[Dict[str, Any]]] = {}
+        target_ids_lower = {
+            ch["epg"]["id"].lower()
+            for ch in json_channels
+            if isinstance(ch.get("epg"), dict) and ch["epg"].get("id")
+        }
+        target_norms = {normalize_name(ch.get("name", "")) for ch in json_channels if ch.get("name")}
+        print(f"\nExtracting EPG from {len(epg_urls)} XMLTV source(s)...")
+        for epg_url in epg_urls:
+            try:
+                raw_bytes = fetch_bytes(epg_url, timeout=25.0)
+                ch_names, progs = parse_xmltv_for_targets(
+                    raw_bytes,
+                    target_ids_lower=target_ids_lower,
+                    target_norms=target_norms,
+                    min_unix_ms=min_ms,
+                    max_unix_ms=max_ms,
+                )
+                for cid, names in ch_names.items():
+                    merged_names.setdefault(cid, names)
+                for cid, plist in progs.items():
+                    if cid not in merged_progs and plist:
+                        merged_progs[cid] = plist
+            except Exception as e:
+                if args.verbose:
+                    print(f"  [EPG WARN] {epg_url}: {e}")
+
+        if merged_progs:
+            by_exact, by_base, by_norm = build_epg_lookup(merged_names, merged_progs)
+            epg_out_obj: Dict[str, Dict[str, List[Dict[str, Any]]]] = {}
+            for ch in json_channels:
+                ch_name = ch.get("name", "")
+                existing_epg = ch.get("epg") if isinstance(ch.get("epg"), dict) else None
+                cands = [existing_epg["id"]] if existing_epg and existing_epg.get("id") else []
+                matched_xmltv_id = match_channel_to_epg_id(ch_name, cands, by_exact, by_base, by_norm)
+                if not matched_xmltv_id or matched_xmltv_id not in merged_progs:
+                    continue
+
+                if existing_epg and existing_epg.get("source") and existing_epg.get("id"):
+                    src_key, id_key = existing_epg["source"], existing_epg["id"]
+                else:
+                    src_key, id_key = "epgshare", matched_xmltv_id
+                    ch["epg"] = {"source": src_key, "id": id_key}
+                    updated_count += 1
+
+                epg_out_obj.setdefault(src_key, {})[id_key] = merged_progs[matched_xmltv_id]
+                epg_written += 1
+
+            if not args.dry_run and epg_out_obj:
+                epg_out_path = args.epg_out
+                if not os.path.isabs(epg_out_path):
+                    epg_out_path = os.path.join(PROJECT_ROOT, epg_out_path)
+                os.makedirs(os.path.dirname(epg_out_path), exist_ok=True)
+                with open(epg_out_path, "w", encoding="utf-8") as ef:
+                    json.dump(epg_out_obj, ef, separators=(",", ":"), ensure_ascii=False)
+                print(f"Extracted live EPG for {epg_written} channels -> {epg_out_path}")
+
+    # 8. Save changes
     print("\n" + "=" * 50)
     print(f"Summary:")
     print(f"  - Channels updated:     {updated_count}")
@@ -539,9 +640,11 @@ def main():
     print(f"  - Unmatched in M3U:     {len(unmatched_channels)}")
     if args.add_new:
         print(f"  - New channels added:   {added_count}")
+    if not args.no_epg:
+        print(f"  - Channels with EPG:    {epg_written}")
     print("=" * 50)
 
-    if not args.dry_run and (updated_count > 0 or added_count > 0):
+    if not args.dry_run and (updated_count > 0 or added_count > 0 or lcn_sorted):
         if not args.no_backup:
             ts = datetime.now().strftime("%Y%m%d_%H%M%S")
             backup_path = f"{target_path}.bak.{ts}"

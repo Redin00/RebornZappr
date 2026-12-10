@@ -2,23 +2,28 @@
 """
 fetch_iptv_org.py
 
-Downloads channel, stream, feed, logo, country, and blocklist metadata from the
-iptv-org API (https://github.com/iptv-org/api) and builds compact, static,
-per-country JSON files under channels/iptv/ plus a lightweight countries.json
-index for efficient static hosting in RebornZappr.
+Downloads channel, stream, feed, logo, country, guide, and blocklist metadata
+from iptv-org (https://github.com/iptv-org/api) and Free-TV/IPTV, sorts channels
+by real Local Channel Number (LCN) where available, extracts live EPG schedules
+into channels/epg/<cc>.json, and builds compact static per-country JSON files
+under channels/iptv/ plus a lightweight countries.json index.
 
 Usage:
     python3 scripts/fetch_iptv_org.py [OPTIONS]
 
 Options:
-    --output-dir PATH       Output directory (default: channels/iptv)
+    --output-dir PATH       Output directory for channel JSONs (default: channels/iptv)
+    --epg-dir PATH          Output directory for EPG JSONs (default: channels/epg)
     --countries CODES       Comma-separated country codes to build (e.g. it,us,uk)
     --check-streams         Verify stream URLs respond with HTTP 200-399 concurrently
     --timeout SECS          Timeout for stream verification in seconds (default: 4.0)
-    --workers N             Thread pool size for stream checks (default: 24)
+    --workers N             Thread pool size (default: 24)
+    --no-epg                Skip EPG extraction
+    --epg-hours HOURS       Future EPG window in hours (default: 24)
+    --no-freetv             Skip merging Free-TV/IPTV playlist & LCNs
     --include-nsfw          Include NSFW channels (marked with adult: true)
     --exclude-geoblocked    Exclude streams labeled Geo-blocked
-    --cache-dir PATH        Cache downloaded iptv-org API JSON files in PATH
+    --cache-dir PATH        Cache downloaded API/XMLTV files in PATH
     --pretty                Pretty-print per-country JSON files (larger size)
     --dry-run               Preview stats without writing files
     --verbose               Print detailed per-country counts
@@ -26,6 +31,8 @@ Options:
 
 import argparse
 import concurrent.futures
+import glob
+import hashlib
 import json
 import os
 import re
@@ -34,11 +41,26 @@ import time
 import urllib.error
 import urllib.request
 from collections import defaultdict
-from typing import Any, Dict, List, Optional, Set, Tuple
+from datetime import datetime, timezone
+from typing import Any, Dict, List, Optional, Set, Tuple, Union
 
 SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
 PROJECT_ROOT = os.path.dirname(SCRIPT_DIR)
+if SCRIPT_DIR not in sys.path:
+    sys.path.insert(0, SCRIPT_DIR)
+
+from epg_utils import (
+    USER_AGENT,
+    build_epg_lookup,
+    discover_epg_sources,
+    fetch_bytes,
+    match_channel_to_epg_id,
+    normalize_name,
+    parse_xmltv_for_targets,
+)
+
 DEFAULT_OUTPUT_DIR = os.path.join(PROJECT_ROOT, "channels", "iptv")
+DEFAULT_EPG_DIR = os.path.join(PROJECT_ROOT, "channels", "epg")
 
 IPTV_ORG_API_BASE = "https://iptv-org.github.io/api"
 FREE_TV_M3U_URL = "https://raw.githubusercontent.com/Free-TV/IPTV/master/playlist.m3u8"
@@ -49,9 +71,8 @@ API_ENDPOINTS = (
     "feeds.json",
     "logos.json",
     "blocklist.json",
+    "guides.json",
 )
-
-USER_AGENT = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
 
 QUALITY_SCORES = {
     "2160p": 7,
@@ -77,26 +98,71 @@ HD_QUALITIES = {"720p", "1080p", "1080i", "1440p"}
 UHD_QUALITIES = {"2160p", "4k", "uhd"}
 
 
-def fetch_api_json(filename: str, cache_dir: Optional[str] = None, timeout: float = 20.0) -> Any:
+def fetch_api_json(filename: str, cache_dir: Optional[str] = None, timeout: float = 25.0) -> Any:
     """Fetch a JSON dataset from iptv-org API, optionally using a local cache directory."""
-    if cache_dir:
-        cache_path = os.path.join(cache_dir, filename)
-        if os.path.exists(cache_path):
-            with open(cache_path, "r", encoding="utf-8") as f:
-                return json.load(f)
+    raw_bytes = fetch_bytes(
+        f"{IPTV_ORG_API_BASE}/{filename}",
+        cache_dir=cache_dir,
+        cache_name=f"api_{filename}",
+        timeout=timeout,
+    )
+    return json.loads(raw_bytes.decode("utf-8"))
 
-    url = f"{IPTV_ORG_API_BASE}/{filename}"
-    req = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
-    with urllib.request.urlopen(req, timeout=timeout) as resp:
-        raw = resp.read().decode("utf-8")
 
-    data = json.loads(raw)
-    if cache_dir:
-        os.makedirs(cache_dir, exist_ok=True)
-        cache_path = os.path.join(cache_dir, filename)
-        with open(cache_path, "w", encoding="utf-8") as f:
-            f.write(raw)
-    return data
+def parse_lcn_value(raw: Optional[str]) -> Optional[Union[int, float]]:
+    """Parse an LCN / tvg-chno value into int or float when valid."""
+    if raw is None:
+        return None
+    s = str(raw).strip()
+    if not s or s == "-":
+        return None
+    if s.isdigit():
+        val = int(s)
+        return val if val > 0 else None
+    try:
+        val_f = float(s)
+        if val_f > 0:
+            return int(val_f) if val_f.is_integer() else round(val_f, 2)
+    except ValueError:
+        pass
+    return None
+
+
+def load_curated_lcns() -> Tuple[Dict[Tuple[str, str], Union[int, float]], Dict[Tuple[str, str], str]]:
+    """
+    Collect real LCN numbers and EPG hints from curated local Zappr lists
+    (e.g. channels/it/dtt/national.json, channels/uk/freeview/national.json).
+    """
+    lcn_by_norm: Dict[Tuple[str, str], Union[int, float]] = {}
+    epg_by_norm: Dict[Tuple[str, str], str] = {}
+
+    curated_paths = [
+        ("it", os.path.join(PROJECT_ROOT, "channels", "it", "dtt", "national.json")),
+        ("uk", os.path.join(PROJECT_ROOT, "channels", "uk", "freeview", "national.json")),
+    ]
+    for cc, path in curated_paths:
+        if not os.path.exists(path):
+            continue
+        try:
+            with open(path, "r", encoding="utf-8") as f:
+                data = json.load(f)
+            for ch in data.get("channels", []):
+                name = ch.get("name")
+                lcn = ch.get("lcn")
+                if not name:
+                    continue
+                norm = normalize_name(name)
+                if not norm:
+                    continue
+                if isinstance(lcn, (int, float)) and lcn < 1000:
+                    lcn_by_norm.setdefault((cc, norm), lcn)
+                epg = ch.get("epg")
+                if isinstance(epg, dict) and epg.get("id"):
+                    epg_by_norm.setdefault((cc, norm), epg["id"])
+        except Exception:
+            pass
+
+    return lcn_by_norm, epg_by_norm
 
 
 def detect_stream_type(url: str) -> str:
@@ -235,7 +301,7 @@ def check_stream_url(item: Tuple[str, Optional[str]], timeout: float) -> Tuple[s
 
 
 def build_channel_entry(
-    lcn: int,
+    lcn: Union[int, float],
     channel: Dict[str, Any],
     feed_info: Optional[Dict[str, Any]],
     ranked_streams: List[Dict[str, Any]],
@@ -305,7 +371,7 @@ def parse_freetv_playlist(
     countries_by_code: Dict[str, Dict[str, Any]],
     countries_by_name: Dict[str, str],
 ) -> List[Dict[str, Any]]:
-    """Parse Free-TV/IPTV master playlist into normalized channel dicts."""
+    """Parse Free-TV/IPTV master playlist including tvg-chno (LCN) and tvg-id."""
     entries: List[Dict[str, Any]] = []
     curr: Optional[Dict[str, Any]] = None
 
@@ -316,16 +382,18 @@ def parse_freetv_playlist(
         if line.startswith("#EXTINF:"):
             cc_m = re.search(r'tvg-country="([^"]*)"', line)
             id_m = re.search(r'tvg-id="([^"]*)"', line)
+            chno_m = re.search(r'tvg-chno="([^"]*)"', line)
             logo_m = re.search(r'tvg-logo="([^"]*)"', line)
             group_m = re.search(r'group-title="([^"]*)"', line)
             raw_name = line.rsplit(",", 1)[-1].strip()
-            clean_name = re.sub(r"\s*[ⓈⓉⓎⒼ]+$", "", raw_name).strip()
+            clean_name = re.sub(r"\s*[ⓈⓉⓎⒼⒹ]+$", "", raw_name).strip()
 
+            tvg_id = (id_m.group(1) if id_m else "").strip()
             cc = (cc_m.group(1) if cc_m else "").strip().upper()
             if cc == "GB":
                 cc = "UK"
-            if cc not in countries_by_code and id_m and "." in id_m.group(1):
-                suffix = id_m.group(1).rsplit(".", 1)[-1].split("@")[0].upper()
+            if cc not in countries_by_code and tvg_id and "." in tvg_id:
+                suffix = tvg_id.rsplit(".", 1)[-1].split("@")[0].upper()
                 if suffix == "GB":
                     suffix = "UK"
                 if suffix in countries_by_code:
@@ -337,6 +405,8 @@ def parse_freetv_playlist(
 
             curr = {
                 "cc": cc,
+                "tvg_id": tvg_id,
+                "lcn": parse_lcn_value(chno_m.group(1) if chno_m else None),
                 "name": clean_name,
                 "logo": (logo_m.group(1) if logo_m else "").strip(),
                 "geoblocked": "Ⓖ" in raw_name,
@@ -373,14 +443,122 @@ def parse_freetv_playlist(
     return entries
 
 
+def fetch_and_extract_country_epg(
+    cc_lower: str,
+    urls: List[str],
+    channels_list: List[Dict[str, Any]],
+    candidate_ids_by_idx: List[List[str]],
+    min_unix_ms: int,
+    max_unix_ms: int,
+    cache_dir: Optional[str],
+) -> Tuple[str, Dict[str, List[Dict[str, Any]]], Dict[int, str]]:
+    """
+    Download and stream-parse XMLTV EPG feeds for one country and match programmes
+    to the channels in channels_list.
+    Returns (cc_lower, { xmltv_id: [programmes] }, { channel_index: xmltv_id }).
+    """
+    target_ids_lower: Set[str] = set()
+    target_norms: Set[str] = set()
+    for idx, ch in enumerate(channels_list):
+        norm_n = normalize_name(ch["name"])
+        if norm_n:
+            target_norms.add(norm_n)
+        for cand in (candidate_ids_by_idx[idx] if idx < len(candidate_ids_by_idx) else []):
+            if cand:
+                low = cand.lower()
+                target_ids_lower.add(low)
+                target_ids_lower.add(low.split("@", 1)[0])
+
+    merged_names: Dict[str, List[str]] = {}
+    merged_progs: Dict[str, List[Dict[str, Any]]] = {}
+    matched_epg: Dict[str, List[Dict[str, Any]]] = {}
+    channel_epg_ids: Dict[int, str] = {}
+
+    for url in urls:
+        # Skip heavy epgshare01 fallback if primary XMLTV sources already matched channels
+        if "epgshare01.online" in url and len(channel_epg_ids) > 0:
+            continue
+        try:
+            url_hash = hashlib.md5(url.encode("utf-8")).hexdigest()[:10]
+            ext = ".xml.gz" if url.endswith(".gz") else ".xml"
+            raw_bytes = fetch_bytes(
+                url,
+                cache_dir=cache_dir,
+                cache_name=f"xmltv_{url_hash}{ext}",
+                timeout=25.0,
+            )
+            ch_names, progs = parse_xmltv_for_targets(
+                raw_bytes,
+                target_ids_lower=target_ids_lower,
+                target_norms=target_norms,
+                min_unix_ms=min_unix_ms,
+                max_unix_ms=max_unix_ms,
+            )
+            for cid, names in ch_names.items():
+                if cid not in merged_names:
+                    merged_names[cid] = names
+            for cid, plist in progs.items():
+                if cid not in merged_progs and plist:
+                    merged_progs[cid] = plist
+
+            if merged_progs:
+                by_exact, by_base, by_norm = build_epg_lookup(merged_names, merged_progs)
+                for idx, ch in enumerate(channels_list):
+                    if idx in channel_epg_ids:
+                        continue
+                    cands = candidate_ids_by_idx[idx] if idx < len(candidate_ids_by_idx) else []
+                    epg_id = match_channel_to_epg_id(ch["name"], cands, by_exact, by_base, by_norm)
+                    if epg_id and epg_id in merged_progs:
+                        channel_epg_ids[idx] = epg_id
+                        matched_epg[epg_id] = merged_progs[epg_id]
+        except Exception:
+            continue
+
+    return cc_lower, matched_epg, channel_epg_ids
+
+
+def sort_and_assign_lcns(channels_list: List[Dict[str, Any]]) -> Tuple[int, int]:
+    """
+    Sort a country's channels by real LCN ascending (channels with real LCN first,
+    then remaining channels alphabetically) and assign clean final LCNs.
+    Returns (real_lcn_count, total_count).
+    """
+    with_real = [ch for ch in channels_list if ch.get("_real_lcn") is not None]
+    without_real = [ch for ch in channels_list if ch.get("_real_lcn") is None]
+
+    with_real.sort(key=lambda ch: (float(ch["_real_lcn"]), ch["name"].casefold()))
+    without_real.sort(key=lambda ch: ch["name"].casefold())
+
+    max_real = max((float(ch["_real_lcn"]) for ch in with_real), default=0.0)
+    next_seq = max(1000, int(max_real) + 1) if with_real else 1
+
+    ordered: List[Dict[str, Any]] = []
+    for ch in with_real:
+        ch["lcn"] = ch.pop("_real_lcn")
+        ordered.append(ch)
+    for ch in without_real:
+        ch.pop("_real_lcn", None)
+        ch["lcn"] = next_seq
+        next_seq += 1
+        ordered.append(ch)
+
+    channels_list[:] = ordered
+    return len(with_real), len(ordered)
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(
-        description="Scrape iptv-org channels into static per-country JSON files for RebornZappr."
+        description="Scrape iptv-org + Free-TV channels with LCN sorting and EPG extraction."
     )
     parser.add_argument(
         "--output-dir",
         default=DEFAULT_OUTPUT_DIR,
-        help=f"Directory for output JSON files (default: {DEFAULT_OUTPUT_DIR})",
+        help=f"Directory for channel JSON files (default: {DEFAULT_OUTPUT_DIR})",
+    )
+    parser.add_argument(
+        "--epg-dir",
+        default=DEFAULT_EPG_DIR,
+        help=f"Directory for EPG JSON files (default: {DEFAULT_EPG_DIR})",
     )
     parser.add_argument(
         "--countries",
@@ -401,7 +579,23 @@ def main() -> None:
         "--workers",
         type=int,
         default=24,
-        help="Concurrent worker threads for --check-streams (default: 24)",
+        help="Concurrent worker threads (default: 24)",
+    )
+    parser.add_argument(
+        "--no-epg",
+        action="store_true",
+        help="Skip extracting EPG schedules",
+    )
+    parser.add_argument(
+        "--epg-hours",
+        type=int,
+        default=24,
+        help="Future EPG window in hours (default: 24)",
+    )
+    parser.add_argument(
+        "--no-freetv",
+        action="store_true",
+        help="Skip merging Free-TV/IPTV curated HD playlist & LCNs",
     )
     parser.add_argument(
         "--include-nsfw",
@@ -415,12 +609,7 @@ def main() -> None:
     )
     parser.add_argument(
         "--cache-dir",
-        help="Optional directory to cache downloaded iptv-org API JSON files",
-    )
-    parser.add_argument(
-        "--no-freetv",
-        action="store_true",
-        help="Skip merging Free-TV/IPTV curated HD playlist",
+        help="Optional directory to cache downloaded API & XMLTV files",
     )
     parser.add_argument(
         "--pretty",
@@ -430,7 +619,7 @@ def main() -> None:
     parser.add_argument(
         "--dry-run",
         action="store_true",
-        help="Preview channel counts without writing files",
+        help="Preview stats without writing files",
     )
     parser.add_argument(
         "--verbose",
@@ -442,6 +631,8 @@ def main() -> None:
     filter_countries: Optional[Set[str]] = None
     if args.countries:
         filter_countries = {c.strip().upper() for c in args.countries.split(",") if c.strip()}
+        if "GB" in filter_countries:
+            filter_countries.add("UK")
 
     t0 = time.time()
     print("Fetching iptv-org datasets...")
@@ -462,6 +653,7 @@ def main() -> None:
     }
     countries_by_name["uk"] = "UK"
     countries_by_name["usa"] = "US"
+
     valid_country_codes = set(countries_map.keys())
     channels_map: Dict[str, Dict[str, Any]] = {
         c["id"]: c for c in datasets["channels.json"] if c.get("id")
@@ -476,6 +668,19 @@ def main() -> None:
     blocked_ids: Set[str] = {
         b["channel"] for b in datasets["blocklist.json"] if b.get("channel")
     }
+
+    # Index iptv-org guides.json (channel, feed) -> [site_id, channel@feed, channel]
+    guides_by_channel: Dict[Tuple[str, str], List[str]] = defaultdict(list)
+    for g in datasets["guides.json"]:
+        cid = g.get("channel")
+        if not cid:
+            continue
+        fid = g.get("feed") or ""
+        if g.get("site_id"):
+            guides_by_channel[(cid, fid)].append(g["site_id"])
+            guides_by_channel[(cid, "")].append(g["site_id"])
+
+    curated_lcn_by_norm, curated_epg_by_norm = load_curated_lcns()
 
     # Group playable streams by (country_code, channel_id, feed_id)
     grouped: Dict[str, Dict[Tuple[str, str], List[Dict[str, Any]]]] = defaultdict(
@@ -552,27 +757,60 @@ def main() -> None:
                     filtered_grouped[cc][key] = alive
         grouped = filtered_grouped
 
+    # Parse Free-TV/IPTV for extra channels + real LCNs + tvg-ids
+    freetv_entries: List[Dict[str, Any]] = []
+    freetv_lcn_by_id: Dict[Tuple[str, str], Union[int, float]] = {}
+    freetv_lcn_by_norm: Dict[Tuple[str, str], Union[int, float]] = {}
+    freetv_id_by_norm: Dict[Tuple[str, str], str] = {}
+
+    if not args.no_freetv:
+        try:
+            print("Fetching Free-TV/IPTV curated playlist...")
+            ftv_bytes = fetch_bytes(
+                FREE_TV_M3U_URL,
+                cache_dir=args.cache_dir,
+                cache_name="freetv_playlist.m3u8",
+                timeout=20.0,
+            )
+            freetv_entries = parse_freetv_playlist(
+                ftv_bytes.decode("utf-8", errors="replace"),
+                countries_map,
+                countries_by_name,
+            )
+            print(f"  - Free-TV/IPTV parsed: {len(freetv_entries)} entries")
+            for ftv in freetv_entries:
+                cc_low = ftv["cc"].lower()
+                norm_n = normalize_name(ftv["name"])
+                if ftv["tvg_id"]:
+                    freetv_id_by_norm.setdefault((cc_low, norm_n), ftv["tvg_id"])
+                if ftv["lcn"] is not None:
+                    if ftv["tvg_id"]:
+                        freetv_lcn_by_id.setdefault((cc_low, ftv["tvg_id"].lower()), ftv["lcn"])
+                    if norm_n:
+                        freetv_lcn_by_norm.setdefault((cc_low, norm_n), ftv["lcn"])
+        except Exception as e:
+            print(f"Warning: could not fetch Free-TV/IPTV ({e})", file=sys.stderr)
+
     countries_index: Dict[str, Dict[str, Any]] = {}
     per_country_payloads: Dict[str, Dict[str, Any]] = {}
-    total_channels = 0
+    epg_candidates_by_cc: Dict[str, List[List[str]]] = {}
 
     for cc in sorted(grouped.keys(), key=lambda code: countries_map[code]["name"].lower()):
         cc_lower = cc.lower()
         cc_info = countries_map[cc]
         cc_entries = grouped[cc]
 
-        # Count how many feeds exist per channel in this country to decide whether to show feed label
         feeds_per_channel: Dict[str, int] = defaultdict(int)
         for cid, _fid in cc_entries.keys():
             feeds_per_channel[cid] += 1
 
-        # Sort channels alphabetically by name, then feed name
         sorted_keys = sorted(
             cc_entries.keys(),
             key=lambda k: (channels_map[k[0]]["name"].casefold(), k[1].casefold()),
         )
 
         channel_list: List[Dict[str, Any]] = []
+        cand_list: List[List[str]] = []
         for idx, (cid, fid) in enumerate(sorted_keys, start=1):
             ch = channels_map[cid]
             ranked_streams = sorted(cc_entries[(cid, fid)], key=stream_rank, reverse=True)
@@ -587,105 +825,175 @@ def main() -> None:
                 logo_ratio=logo_ratio,
                 show_feed_in_subtitle=feeds_per_channel[cid] > 1,
             )
+
+            norm_n = normalize_name(ch["name"])
+            real_lcn = (
+                curated_lcn_by_norm.get((cc_lower, norm_n))
+                or freetv_lcn_by_id.get((cc_lower, cid.lower()))
+                or freetv_lcn_by_norm.get((cc_lower, norm_n))
+            )
+            if real_lcn is not None:
+                entry["_real_lcn"] = real_lcn
+
+            cands = []
+            if fid:
+                cands.append(f"{cid}@{fid}")
+            cands.append(cid)
+            cands.extend(guides_by_channel.get((cid, fid), []))
+            cands.extend(guides_by_channel.get((cid, ""), []))
+            if (cc_lower, norm_n) in freetv_id_by_norm:
+                cands.append(freetv_id_by_norm[(cc_lower, norm_n)])
+            if (cc_lower, norm_n) in curated_epg_by_norm:
+                cands.append(curated_epg_by_norm[(cc_lower, norm_n)])
+
+            entry["_cands"] = cands
             channel_list.append(entry)
 
-        if not channel_list:
-            continue
+        if channel_list:
+            countries_index[cc_lower] = {
+                "name": cc_info["name"],
+                "flag": cc_info.get("flag", ""),
+                "count": len(channel_list),
+            }
+            per_country_payloads[cc_lower] = {
+                "country": cc_lower,
+                "name": cc_info["name"],
+                "flag": cc_info.get("flag", ""),
+                "channels": channel_list,
+            }
 
-        total_channels += len(channel_list)
-        countries_index[cc_lower] = {
-            "name": cc_info["name"],
-            "flag": cc_info.get("flag", ""),
-            "count": len(channel_list),
-        }
-        per_country_payloads[cc_lower] = {
-            "country": cc_lower,
-            "name": cc_info["name"],
-            "flag": cc_info.get("flag", ""),
-            "channels": channel_list,
-        }
-        if args.verbose:
-            print(f"  [{cc_lower}] {cc_info.get('flag', '')} {cc_info['name']}: {len(channel_list)} channels")
-
+    # Merge Free-TV/IPTV entries (new channels, fallbacks, logos, LCNs)
     freetv_added = 0
     freetv_fallbacks = 0
-    if not args.no_freetv:
-        try:
-            print("Fetching Free-TV/IPTV curated playlist...")
-            req = urllib.request.Request(FREE_TV_M3U_URL, headers={"User-Agent": USER_AGENT})
-            with urllib.request.urlopen(req, timeout=20.0) as resp:
-                freetv_text = resp.read().decode("utf-8", errors="replace")
-            freetv_entries = parse_freetv_playlist(freetv_text, countries_map, countries_by_name)
-            print(f"  - Free-TV/IPTV parsed: {len(freetv_entries)} entries")
+    for ftv in freetv_entries:
+        cc_upper = ftv["cc"]
+        if filter_countries and cc_upper not in filter_countries:
+            continue
+        cc_lower = cc_upper.lower()
+        cc_info = countries_map[cc_upper]
+        if cc_lower not in per_country_payloads:
+            per_country_payloads[cc_lower] = {
+                "country": cc_lower,
+                "name": cc_info["name"],
+                "flag": cc_info.get("flag", ""),
+                "channels": [],
+            }
+            countries_index[cc_lower] = {
+                "name": cc_info["name"],
+                "flag": cc_info.get("flag", ""),
+                "count": 0,
+            }
 
-            # Index existing channels per country by normalized name
-            norm_re = re.compile(r"[^a-z0-9]")
-            for ftv in freetv_entries:
-                cc_upper = ftv["cc"]
-                if filter_countries and cc_upper not in filter_countries:
-                    continue
-                cc_lower = cc_upper.lower()
-                cc_info = countries_map[cc_upper]
-                if cc_lower not in per_country_payloads:
-                    per_country_payloads[cc_lower] = {
-                        "country": cc_lower,
-                        "name": cc_info["name"],
-                        "flag": cc_info.get("flag", ""),
-                        "channels": [],
-                    }
-                    countries_index[cc_lower] = {
-                        "name": cc_info["name"],
-                        "flag": cc_info.get("flag", ""),
-                        "count": 0,
-                    }
+        ch_list = per_country_payloads[cc_lower]["channels"]
+        ftv_norm = normalize_name(ftv["name"])
+        existing = next((c for c in ch_list if normalize_name(c["name"]) == ftv_norm), None)
 
-                ch_list = per_country_payloads[cc_lower]["channels"]
-                ftv_norm = norm_re.sub("", ftv["name"].lower())
-                existing = next((c for c in ch_list if norm_re.sub("", c["name"].lower()) == ftv_norm), None)
+        if existing:
+            if "fallback" not in existing and existing["url"] != ftv["url"] and ftv["type"] in ("hls", "dash", "direct"):
+                existing["fallback"] = {"type": ftv["type"], "url": ftv["url"]}
+                freetv_fallbacks += 1
+            if not existing.get("logo") and ftv["logo"]:
+                existing["logo"] = ftv["logo"]
+            if existing.get("_real_lcn") is None and ftv["lcn"] is not None:
+                existing["_real_lcn"] = ftv["lcn"]
+            if ftv["tvg_id"]:
+                existing.setdefault("_cands", []).append(ftv["tvg_id"])
+        else:
+            new_entry: Dict[str, Any] = {
+                "lcn": len(ch_list) + 1,
+                "name": ftv["name"],
+                "type": ftv["type"],
+                "url": ftv["url"],
+            }
+            if ftv["logo"]:
+                new_entry["logo"] = ftv["logo"]
+            if ftv["type"] in ("hls", "dash", "direct") and ftv["url"].startswith("http://"):
+                new_entry["http"] = True
+            if ftv["geoblocked"]:
+                new_entry["geoblocked"] = True
+            if ftv["lcn"] is not None:
+                new_entry["_real_lcn"] = ftv["lcn"]
+            cands = [ftv["tvg_id"]] if ftv["tvg_id"] else []
+            if (cc_lower, ftv_norm) in curated_epg_by_norm:
+                cands.append(curated_epg_by_norm[(cc_lower, ftv_norm)])
+            new_entry["_cands"] = cands
+            ch_list.append(new_entry)
+            freetv_added += 1
 
-                if existing:
-                    if "fallback" not in existing and existing["url"] != ftv["url"] and ftv["type"] in ("hls", "dash", "direct"):
-                        existing["fallback"] = {"type": ftv["type"], "url": ftv["url"]}
-                        freetv_fallbacks += 1
-                    if not existing.get("logo") and ftv["logo"]:
-                        existing["logo"] = ftv["logo"]
-                else:
-                    new_entry: Dict[str, Any] = {
-                        "lcn": len(ch_list) + 1,
-                        "name": ftv["name"],
-                        "type": ftv["type"],
-                        "url": ftv["url"],
-                    }
-                    if ftv["logo"]:
-                        new_entry["logo"] = ftv["logo"]
-                    if ftv["type"] in ("hls", "dash", "direct") and ftv["url"].startswith("http://"):
-                        new_entry["http"] = True
-                    if ftv["geoblocked"]:
-                        new_entry["geoblocked"] = True
-                    ch_list.append(new_entry)
-                    freetv_added += 1
-                    total_channels += 1
+    # Sort every country by real LCN ascending, then alphabetically
+    total_channels = 0
+    total_real_lcn = 0
+    for cc_lower, payload in per_country_payloads.items():
+        real_cnt, total_cnt = sort_and_assign_lcns(payload["channels"])
+        total_real_lcn += real_cnt
+        total_channels += total_cnt
+        countries_index[cc_lower]["count"] = total_cnt
+        epg_candidates_by_cc[cc_lower] = [ch.pop("_cands", []) for ch in payload["channels"]]
 
-            # Re-sort and re-number LCNs cleanly
-            for cc_lower, payload in per_country_payloads.items():
-                payload["channels"].sort(key=lambda c: c["name"].casefold())
-                for idx, ch in enumerate(payload["channels"], start=1):
-                    ch["lcn"] = idx
-                countries_index[cc_lower]["count"] = len(payload["channels"])
-        except Exception as e:
-            print(f"Warning: could not fetch Free-TV/IPTV ({e})", file=sys.stderr)
+    # Extract EPG schedules per country
+    epg_payloads: Dict[str, Dict[str, Any]] = {}
+    epg_matched_channels = 0
+    if not args.no_epg:
+        print("\nDiscovering EPG XMLTV sources...")
+        epg_urls_by_cc = discover_epg_sources(guides_data=datasets["guides.json"])
+        now_ms = int(datetime.now(timezone.utc).timestamp() * 1000)
+        min_ms = now_ms - 2 * 3600 * 1000
+        max_ms = now_ms + args.epg_hours * 3600 * 1000
 
-    print("\n" + "=" * 55)
-    print(f"iptv-org + Free-TV summary ({time.time() - t0:.2f}s):")
+        target_epg_ccs = [cc for cc in per_country_payloads.keys() if cc in epg_urls_by_cc]
+        print(f"Extracting EPG for {len(target_epg_ccs)} countries (window: -2h..+{args.epg_hours}h)...")
+
+        with concurrent.futures.ThreadPoolExecutor(max_workers=min(10, args.workers)) as executor:
+            futures = [
+                executor.submit(
+                    fetch_and_extract_country_epg,
+                    cc,
+                    epg_urls_by_cc[cc],
+                    per_country_payloads[cc]["channels"],
+                    epg_candidates_by_cc[cc],
+                    min_ms,
+                    max_ms,
+                    args.cache_dir,
+                )
+                for cc in target_epg_ccs
+            ]
+            done_epg = 0
+            for future in concurrent.futures.as_completed(futures):
+                cc_lower, matched_epg, ch_epg_ids = future.result()
+                done_epg += 1
+                if matched_epg and ch_epg_ids:
+                    for ch_idx, epg_id in ch_epg_ids.items():
+                        per_country_payloads[cc_lower]["channels"][ch_idx]["epg"] = {
+                            "source": "epg",
+                            "id": epg_id,
+                        }
+                    epg_payloads[cc_lower] = {"epg": matched_epg}
+                    countries_index[cc_lower]["hasEpg"] = True
+                    epg_matched_channels += len(ch_epg_ids)
+                    if args.verbose:
+                        print(f"  [EPG {cc_lower}] matched {len(ch_epg_ids)} channels")
+                if done_epg % 20 == 0 or done_epg == len(target_epg_ccs):
+                    print(f"  EPG progress: {done_epg}/{len(target_epg_ccs)} countries ({epg_matched_channels} channels matched)")
+
+    if args.verbose:
+        for cc_lower, payload in per_country_payloads.items():
+            print(f"  [{cc_lower}] {payload.get('flag', '')} {payload['name']}: {len(payload['channels'])} channels")
+
+    print("\n" + "=" * 60)
+    print(f"iptv-org + Free-TV + LCN + EPG summary ({time.time() - t0:.2f}s):")
     print(f"  - Countries generated:       {len(countries_index)}")
     print(f"  - Total channel entries:     {total_channels}")
+    print(f"  - Channels with real LCN:    {total_real_lcn}")
     print(f"  - Free-TV added / fallbacks: {freetv_added} / {freetv_fallbacks}")
+    if not args.no_epg:
+        print(f"  - Countries with EPG:        {len(epg_payloads)}")
+        print(f"  - Channels with live EPG:    {epg_matched_channels}")
     print(f"  - Skipped (no channel id):   {skipped_unmatched}")
     print(f"  - Skipped (blocked/closed):  {skipped_blocked}")
     print(f"  - Skipped (non-HTTP URL):    {skipped_non_http}")
     if args.exclude_geoblocked:
         print(f"  - Skipped (geo-blocked):     {skipped_geo}")
-    print("=" * 55)
+    print("=" * 60)
 
     if args.dry_run:
         print("Dry run completed. No files written.")
@@ -723,8 +1031,32 @@ def main() -> None:
         f.write(index_raw)
     total_bytes += len(index_raw.encode("utf-8"))
 
-    print(f"Wrote {len(per_country_payloads)} country files + countries.json to {out_dir}")
-    print(f"Total static JSON size: {total_bytes / (1024 * 1024):.2f} MB")
+    epg_bytes = 0
+    if not args.no_epg:
+        epg_dir = args.epg_dir
+        if not os.path.isabs(epg_dir):
+            epg_dir = os.path.join(PROJECT_ROOT, epg_dir)
+        os.makedirs(epg_dir, exist_ok=True)
+
+        if not filter_countries:
+            for existing in glob.glob(os.path.join(epg_dir, "*.json")):
+                base = os.path.basename(existing)
+                if base == "it-dtt.json":
+                    continue
+                cc_name = base[:-5]
+                if cc_name not in epg_payloads:
+                    os.remove(existing)
+
+        for cc_lower, epg_obj in epg_payloads.items():
+            epg_path = os.path.join(epg_dir, f"{cc_lower}.json")
+            raw_epg = json.dumps(epg_obj, separators=(",", ":"), ensure_ascii=False)
+            with open(epg_path, "w", encoding="utf-8") as f:
+                f.write(raw_epg)
+            epg_bytes += len(raw_epg.encode("utf-8"))
+
+    print(f"Wrote {len(per_country_payloads)} country files + countries.json to {out_dir} ({total_bytes / (1024 * 1024):.2f} MB)")
+    if not args.no_epg:
+        print(f"Wrote {len(epg_payloads)} EPG files to {args.epg_dir} ({epg_bytes / (1024 * 1024):.2f} MB)")
 
 
 if __name__ == "__main__":

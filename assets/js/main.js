@@ -68,11 +68,16 @@ const iptvCountriesIndex = await fetch(`${zappr.config.channels.host}/iptv/count
 
 const countries = {};
 for (const [code, meta] of Object.entries(curatedCountries)) {
-    countries[code] = { ...meta, hasIptv: Boolean(iptvCountriesIndex[code]) };
+    countries[code] = {
+        ...meta,
+        hasIptv: Boolean(iptvCountriesIndex[code]),
+        hasIptvEpg: Boolean(iptvCountriesIndex[code]?.hasEpg)
+    };
 }
 for (const [code, meta] of Object.entries(iptvCountriesIndex)) {
     if (countries[code]) {
         countries[code].iptvCount = meta.count;
+        countries[code].hasIptvEpg = Boolean(meta.hasEpg);
         if (!countries[code].flag && meta.flag) countries[code].flag = meta.flag;
     } else {
         countries[code] = {
@@ -80,6 +85,7 @@ for (const [code, meta] of Object.entries(iptvCountriesIndex)) {
             flag: meta.flag || "",
             iptvCount: meta.count,
             hasIptv: true,
+            hasIptvEpg: Boolean(meta.hasEpg),
             nationalBase: false,
             regions: {}
         };
@@ -1659,10 +1665,14 @@ const channelOnClick = async (e) => {
         };
 
         if (el.dataset.lcn.includes(".")) {
-            el.closest(".hbbtv-container").querySelector(".channel").classList.add("watching-hbbtv");
-            if (!el.closest(".hbbtv-container").querySelector(".hbbtv-enabler").classList.contains("clicked")) {
-                el.closest(".hbbtv-container").querySelector(".hbbtv-enabler").classList.add("clicked");
-            };
+            const hbbtvContainer = el.closest(".hbbtv-container");
+            if (hbbtvContainer) {
+                hbbtvContainer.querySelector(".channel").classList.add("watching-hbbtv");
+                const enabler = hbbtvContainer.querySelector(".hbbtv-enabler");
+                if (enabler && !enabler.classList.contains("clicked")) {
+                    enabler.classList.add("clicked");
+                }
+            }
         };
         
         if (el.classList.contains("adult")) {
@@ -1717,7 +1727,7 @@ const channelOnClick = async (e) => {
         }, {});
         Object.keys(epgByDays).forEach(day => {
             epgByDays[day] = [...new Set(epgByDays[day])];
-            if (epgByDays[day].length <= 1) delete epgByDays[day];
+            if (Object.keys(epgByDays).length > 1 && epgByDays[day].length <= 1) delete epgByDays[day];
         });
         if (Object.keys(epgByDays).length > 1) document.querySelector("#epg-date").className = "first-day"
             else document.querySelector("#epg-date").className = "first-day last-day";
@@ -1744,26 +1754,27 @@ const channelOnClick = async (e) => {
                     </div>`
                 }).join("")}
             </div>`);
-            if (document.querySelector(".epg-item-container.on-air") === null) document.querySelector(`.epg-items[data-date="${day}"]`).remove();
         };
         updateRestartablePrograms(true);
-        document.querySelector(".epg-item-container.on-air").closest(".epg-items").classList.add("has-on-air");
-        document.querySelector(".epg-item-container.on-air").closest(".epg-items").classList.add("active");
+        const onAirEl = document.querySelector(".epg-item-container.on-air");
+        const activeDayEl = onAirEl ? onAirEl.closest(".epg-items") : document.querySelector(".epg-items");
+        if (activeDayEl) {
+            if (onAirEl) activeDayEl.classList.add("has-on-air");
+            activeDayEl.classList.add("active");
+            activeDayEl.animate({ left: "0" }, { duration: 0, fill: "forwards", easing: "ease" });
+            (onAirEl || activeDayEl.querySelector(".epg-item-container"))?.scrollIntoView({ block: "center" });
+            document.querySelector("#epg-date span").innerText = DateTime.fromFormat(activeDayEl.dataset.date, "yyyy-MM-dd").setLocale(language).toLocaleString(DateTime.DATE_FULL);
+            if (!activeDayEl.previousElementSibling || activeDayEl.previousElementSibling.id === "epg-header") document.querySelector("#epg-date").classList.add("first-day");
+            if (activeDayEl.nextElementSibling === null) document.querySelector("#epg-date").classList.add("last-day");
+        }
         document.querySelectorAll(".epg-item-container.expandable .epg-description").forEach(el => {
             el.addEventListener("click", () => {
                 el.closest(".epg-item-container").classList.toggle("expanded");
             });
         });
-        document.querySelector(".epg-items").animate({
-            left: "0"
-        }, {
-            duration: 0, fill: "forwards", easing: "ease"
-        });
-        document.querySelector(".epg-item-container.on-air").scrollIntoView({ block: "center" });
         document.querySelector("#search-results").scrollIntoView();
         document.querySelector("#channels").scrollIntoView();
         document.querySelector("#channels-column").scrollIntoView();
-        document.querySelector("#epg-date span").innerText = DateTime.fromFormat(document.querySelector(".epg-items.has-on-air").dataset.date, "yyyy-MM-dd").setLocale(language).toLocaleString(DateTime.DATE_FULL);
         if (document.querySelector("#epg-channel").offsetTop > 16) document.querySelector("#epg").classList.add("long-channel-name");
         mediumZoom(".epg-image:not(.no-image)", { background: "rgba(0, 0, 0, 0.8)", margin: window.matchMedia("(max-width: 100vh)").matches ? 16 : 160 });
     } else if (el.dataset.disabled != undefined) {
@@ -2237,10 +2248,15 @@ const keydownHandler = (e) => {
             lcnTypedElement = document.querySelector("#lcn-typed"),
             controlsElement = document.querySelector("#controls");
         
-        let matchedChannel = window.zappr.channels.filter(ch => ch.lcn === parseInt(lcnTypedElement.innerText));
+        let matchedChannel = window.zappr.channels.filter(ch => String(ch.lcn) === lcnTypedElement.innerText || ch.lcn === parseInt(lcnTypedElement.innerText));
 
-        if ((lcnTypedElement.innerText.includes(".") && matchedChannel[0] != undefined && matchedChannel[0].hbbtv && matchedChannel[0].hbbtv.filter(subch => subch.sublcn == lcnTypedElement.innerText.split(".")[1]).length === 0) || (lcnTypedElement.innerText.includes(".") && matchedChannel[0] != undefined && !matchedChannel[0].hbbtv)) {
-            matchedChannel = [];
+        if (lcnTypedElement.innerText.includes(".") && matchedChannel.length > 0) {
+            const exactDecimal = matchedChannel.filter(ch => String(ch.lcn) === lcnTypedElement.innerText);
+            if (exactDecimal.length > 0) {
+                matchedChannel = exactDecimal;
+            } else if ((matchedChannel[0].hbbtv && matchedChannel[0].hbbtv.filter(subch => subch.sublcn == lcnTypedElement.innerText.split(".")[1]).length === 0) || !matchedChannel[0].hbbtv) {
+                matchedChannel = [];
+            }
         };
         
         if (!multipleChannelSelection && e.code.startsWith("Digit") || (e.code.startsWith("Numpad") && e.code.length === 7) || e.key === "." || e.code === "NumpadDecimal") {
@@ -2500,8 +2516,10 @@ let epgIntervalStarted = false;
 const loadEPGForCountry = async (countryCode) => {
     const countryMeta = countries[countryCode] || {};
     const toast = document.querySelector(".toast-notification-container");
-    if (!countryMeta.hasEpg || !countryMeta.location) {
+    const hasAnyEpg = Boolean((countryMeta.hasEpg && countryMeta.location) || countryMeta.hasIptvEpg);
+    if (!hasAnyEpg) {
         window.zappr.epg = {};
+        updateCurrentlyPlayingEPG();
         if (toast) {
             toast.classList.remove("visible");
             toast.setAttribute("hidden", "");
@@ -2510,46 +2528,72 @@ const loadEPGForCountry = async (countryCode) => {
     }
 
     if (toast) toast.removeAttribute("hidden");
-    await fetch(getEPGURL(`${countryMeta.location}/national`))
-        .then(response => response.json())
-        .then(async json => {
-            window.zappr.nationalEPG = json;
-            const region = localStorage.getItem("region");
-            if (region != null && region != "national") {
-                await fetch(getEPGURL(`${countryMeta.location}/regional/${region}`))
-                    .then(response => response.json())
-                    .then(regJson => {
-                        window.zappr.regionalEPG = regJson;
-                        window.zappr.epg = merge({}, window.zappr.nationalEPG, window.zappr.regionalEPG);
-                    })
-                    .catch(() => window.zappr.epg = window.zappr.nationalEPG);
-            } else {
-                window.zappr.epg = window.zappr.nationalEPG;
-            }
+    let mergedEPG = {};
 
+    const tasks = [];
+    if (countryMeta.hasEpg && countryMeta.location) {
+        tasks.push(
+            fetch(getEPGURL(`${countryMeta.location}/national`))
+                .then(response => response.ok ? response.json() : {})
+                .then(async json => {
+                    window.zappr.nationalEPG = json || {};
+                    const region = localStorage.getItem("region");
+                    if (region != null && region != "national") {
+                        await fetch(getEPGURL(`${countryMeta.location}/regional/${region}`))
+                            .then(response => response.ok ? response.json() : {})
+                            .then(regJson => {
+                                window.zappr.regionalEPG = regJson || {};
+                                mergedEPG = merge({}, mergedEPG, window.zappr.nationalEPG, window.zappr.regionalEPG);
+                            })
+                            .catch(() => {
+                                mergedEPG = merge({}, mergedEPG, window.zappr.nationalEPG);
+                            });
+                    } else {
+                        mergedEPG = merge({}, mergedEPG, window.zappr.nationalEPG);
+                    }
+                })
+                .catch(() => {})
+        );
+        tasks.push(
+            fetch(`${zappr.config.channels.host}/epg/${countryCode}-dtt.json`)
+                .then(response => response.ok ? response.json() : {})
+                .then(dttEpg => {
+                    mergedEPG = merge({}, dttEpg || {}, mergedEPG);
+                })
+                .catch(() => {})
+        );
+    }
+
+    if (countryMeta.hasIptvEpg) {
+        tasks.push(
+            fetch(`${zappr.config.channels.host}/epg/${countryCode}.json`)
+                .then(response => response.ok ? response.json() : {})
+                .then(iptvEpg => {
+                    mergedEPG = merge({}, mergedEPG, iptvEpg || {});
+                })
+                .catch(() => {})
+        );
+    }
+
+    await Promise.all(tasks);
+    window.zappr.epg = mergedEPG;
+    updateCurrentlyPlayingEPG();
+
+    if (!epgIntervalStarted) {
+        epgIntervalStarted = true;
+        const now = DateTime.now();
+        const nextQuarter = Math.ceil(now.second / 15) * 15;
+        const secondTarget = nextQuarter === 60 ? now.plus({ minutes: 1 }).set({ second: 0, millisecond: 0 }) : now.set({ second: nextQuarter, millisecond: 0 });
+        const delay = secondTarget.ts - now.ts;
+        setTimeout(() => {
             updateCurrentlyPlayingEPG();
-            if (!epgIntervalStarted) {
-                epgIntervalStarted = true;
-                const now = DateTime.now();
-                const nextQuarter = Math.ceil(now.second / 15) * 15;
-                const secondTarget = nextQuarter === 60 ? now.plus({ minutes: 1 }).set({ second: 0, millisecond: 0 }) : now.set({ second: nextQuarter, millisecond: 0 });
-                const delay = secondTarget.ts - now.ts;
-                setTimeout(() => {
-                    updateCurrentlyPlayingEPG();
-                    setInterval(updateCurrentlyPlayingEPG, 15000);
-                }, delay);
-            }
-            if (toast) {
-                toast.classList.remove("visible");
-                setTimeout(() => toast.setAttribute("hidden", ""), 500);
-            }
-        })
-        .catch(e => {
-            console.warn(`Can't find EPG: ${e.stack}`);
-            if (toast) toast.setAttribute("hidden", "");
-            updateCurrentlyPlayingEPG();
-            window.zappr.epg = {};
-        });
+            setInterval(updateCurrentlyPlayingEPG, 15000);
+        }, delay);
+    }
+    if (toast) {
+        toast.classList.remove("visible");
+        setTimeout(() => toast.setAttribute("hidden", ""), 500);
+    }
 };
 
 const switchCountry = async (newCountry) => {
@@ -2784,27 +2828,11 @@ if (new URLSearchParams(location.search).get("lcn") != null) {
 
 loadEPGForCountry(selectedCountry);
 
-if (countries[selectedCountry]?.hasEpg) {
+if (countries[selectedCountry]?.hasEpg || countries[selectedCountry]?.hasIptvEpg) {
     setTimeout(() => document.querySelector(".toast-notification-container").classList.add("visible"), 1000);
 }
 setInterval(async () => {
-    const countryMeta = countries[selectedCountry] || {};
-    if (!countryMeta.hasEpg || !countryMeta.location) return;
-    window.zappr.nationalEPG = await fetch(getEPGURL(`${countryMeta.location}/national`))
-        .then(response => response.json())
-        .catch(() => window.zappr.nationalEPG);
-
-    if (localStorage.getItem("region") != null && localStorage.getItem("region") != "national") {
-        await fetch(getEPGURL(`${countryMeta.location}/regional/${localStorage.getItem("region")}`))
-            .then(response => response.json())
-            .then(json => {
-                window.zappr.regionalEPG = json;
-                window.zappr.epg = merge({}, window.zappr.nationalEPG, window.zappr.regionalEPG);
-            })
-            .catch(() => {});
-    } else {
-        window.zappr.epg = window.zappr.nationalEPG;
-    };
+    await loadEPGForCountry(selectedCountry);
 }, 3600000);
 
 document.querySelector("#epg-exit").addEventListener("click", () => {
