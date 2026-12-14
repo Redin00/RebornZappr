@@ -455,17 +455,52 @@ def parse_freetv_playlist(
     return entries
 
 
-def detect_fast_provider(url: str, logo: str = "") -> str:
+def detect_fast_provider(url: str, logo: str = "", subtitle: str = "") -> str:
     """Identify FAST provider ('samsung', 'pluto', 'plex') or '' for regular channels."""
     u = (url or "").lower()
     l = (logo or "").lower()
-    if "jmp2.uk/stvp-" in u or "jmp2.uk/sam-" in u or "samsungtvplus" in u or "samsungcloud.tv" in l:
+    s = (subtitle or "").lower()
+    if "jmp2.uk/stvp-" in u or "jmp2.uk/sam-" in u or "samsungtvplus" in u or "samsungcloud.tv" in l or s.startswith("samsung tv"):
         return "samsung"
-    if "jmp2.uk/plu-" in u or "pluto.tv" in u or "images.pluto.tv" in l:
+    if "jmp2.uk/plu-" in u or "pluto.tv" in u or "images.pluto.tv" in l or s.startswith("pluto tv"):
         return "pluto"
-    if "plex.tv" in u:
+    if "plex.tv" in u or s.startswith("plex"):
         return "plex"
     return ""
+
+
+class _NoRedirectHandler(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        return None
+
+
+_NO_REDIR_OPENER = urllib.request.build_opener(_NoRedirectHandler)
+
+
+def resolve_direct_samsung_url(url: str, timeout: float = 8.0) -> str:
+    """Resolve jmp2.uk/stvp-* redirects to direct CORS-enabled CDN URLs unless backed by Pluto/JWT."""
+    if "jmp2.uk/stvp-" not in url and "jmp2.uk/sam-" not in url:
+        return url
+    curr = url
+    for _ in range(4):
+        req = urllib.request.Request(curr, method="GET", headers={"User-Agent": USER_AGENT})
+        try:
+            with _NO_REDIR_OPENER.open(req, timeout=timeout) as resp:
+                return resp.geturl() or curr
+        except urllib.error.HTTPError as e:
+            if e.code in (301, 302, 303, 307, 308):
+                loc = e.headers.get("Location")
+                if not loc:
+                    return url
+                low = loc.lower()
+                if "pluto.tv" in low or "authtoken=" in low or "jwt=" in low:
+                    return url
+                curr = loc
+                continue
+            return url
+        except Exception:
+            return url
+    return curr
 
 
 def parse_fast_m3u(m3u_text: str, cc_upper: str, provider: str) -> List[Dict[str, Any]]:
@@ -540,6 +575,22 @@ def fetch_all_fast_entries(
     with concurrent.futures.ThreadPoolExecutor(max_workers=min(12, max(1, workers))) as executor:
         for res in executor.map(_fetch_one, tasks):
             all_entries.extend(res)
+
+    samsung_urls = sorted({
+        e["url"] for e in all_entries
+        if e["provider"] == "samsungtvplus" and ("jmp2.uk/stvp-" in e["url"] or "jmp2.uk/sam-" in e["url"])
+    })
+    if samsung_urls:
+        print(f"Resolving {len(samsung_urls)} Samsung TV Plus redirect URLs to direct CDNs...")
+        with concurrent.futures.ThreadPoolExecutor(max_workers=min(32, max(8, workers))) as executor:
+            resolved_map = dict(zip(samsung_urls, executor.map(resolve_direct_samsung_url, samsung_urls)))
+        direct_cnt = sum(1 for k, v in resolved_map.items() if v != k)
+        print(f"  - Direct CDN URLs resolved: {direct_cnt}/{len(samsung_urls)}")
+        for e in all_entries:
+            if e["url"] in resolved_map:
+                e["url"] = resolved_map[e["url"]]
+                e["type"] = detect_stream_type(e["url"])
+
     return all_entries
 
 
@@ -1070,7 +1121,7 @@ def main() -> None:
             idx_map = existing_fast_idx[cc_lower]
             f_norm = normalize_name(f_ent["name"])
             short_prov = "samsung" if f_ent["provider"] == "samsungtvplus" else ("pluto" if f_ent["provider"] == "plutotv" else "plex")
-            match = idx_map.get((f_norm, short_prov)) or idx_map.get((f_norm, ""))
+            match = idx_map.get((f_norm, short_prov))
 
             if match:
                 if f_ent["provider"] in ("samsungtvplus", "plutotv") and f_ent["url"] != match.get("url"):
@@ -1247,8 +1298,8 @@ def main() -> None:
     # Write static FAST file + EPG for curated Italy (replaces fast.zappr.stream)
     if not args.no_fast and "it" in per_country_payloads:
         it_channels = per_country_payloads["it"]["channels"]
-        it_samsung = [dict(c) for c in it_channels if detect_fast_provider(c.get("url", ""), c.get("logo", "")) == "samsung"]
-        it_pluto = [dict(c) for c in it_channels if detect_fast_provider(c.get("url", ""), c.get("logo", "")) == "pluto"]
+        it_samsung = [dict(c) for c in it_channels if detect_fast_provider(c.get("url", ""), c.get("logo", ""), c.get("subtitle", "")) == "samsung"]
+        it_pluto = [dict(c) for c in it_channels if detect_fast_provider(c.get("url", ""), c.get("logo", ""), c.get("subtitle", "")) == "pluto"]
         it_samsung.sort(key=lambda c: (float(c.get("lcn") or 9999), c["name"].casefold()))
         it_pluto.sort(key=lambda c: (float(c.get("lcn") or 9999), c["name"].casefold()))
 

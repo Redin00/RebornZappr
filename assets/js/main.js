@@ -575,9 +575,30 @@ if (new URLSearchParams(location.search).get("androidtv") != null) {
     textNodesUnder(document.querySelector("#region")).filter(el => el.textContent === ",").forEach(el => el.remove());
 };
 
-const loadStream = async ({ type, url, api = false, name, lcn, logo, fullLogo, radio = false, http = false, feed = false, isIptvOrg = false, drm = null, fallbackType = null, fallbackURL = null, fallbackAPI = false, fallbackCSSFix = null, fallbackLicense = null, fallbackLicenseDetails = null, timeshift = 0 }) => {
+let hlsProxyAvailablePromise = null;
+const isHlsProxyAvailable = () => {
+    if (hlsProxyAvailablePromise !== null) return hlsProxyAvailablePromise;
+    if (location.protocol === "file:") {
+        hlsProxyAvailablePromise = Promise.resolve(false);
+        return hlsProxyAvailablePromise;
+    }
+    hlsProxyAvailablePromise = fetch("/api/hls-proxy", { method: "GET" })
+        .then(resp => resp.status !== 404 && resp.status !== 405)
+        .catch(() => false);
+    return hlsProxyAvailablePromise;
+};
+
+const toProxiedHlsUrl = (targetUrl) => `/api/hls-proxy?url=${encodeURIComponent(targetUrl)}`;
+
+const loadStream = async ({ type, url, api = false, name, lcn, logo, fullLogo, radio = false, http = false, feed = false, isIptvOrg = false, drm = null, fallbackType = null, fallbackURL = null, fallbackAPI = false, fallbackCSSFix = null, fallbackLicense = null, fallbackLicenseDetails = null, timeshift = 0, proxyAttempted = false }) => {
+    const originalUrl = url;
     if (api) {
         url = `${window["zappr"].config.backend.host[api]}/api?${url}`;
+    } else if (type === "hls" && !proxyAttempted && url && !url.startsWith("/api/hls-proxy") && (url.includes("jmp2.uk/") || url.includes("pluto.tv"))) {
+        if (await isHlsProxyAvailable()) {
+            url = toProxiedHlsUrl(url);
+            proxyAttempted = true;
+        }
     };
 
     if (type === "audio" || radio === "true") {
@@ -671,9 +692,13 @@ const loadStream = async ({ type, url, api = false, name, lcn, logo, fullLogo, r
                     .then(response => httpError = `${response.status} ${response.statusText}`)
                     .catch(() => {});
 
+                if (!httpError && type === "hls" && !http && !proxyAttempted && !originalUrl.startsWith("/api/hls-proxy") && await isHlsProxyAvailable()) {
+                    return loadStream({ type, url: toProxiedHlsUrl(originalUrl), api: false, name, lcn, logo, fullLogo, radio, http, feed, isIptvOrg, drm, fallbackType, fallbackURL, fallbackAPI, fallbackCSSFix, fallbackLicense, fallbackLicenseDetails, timeshift, proxyAttempted: true });
+                }
+
                 createErrorModal({
                     title: locale["channelError"],
-                    error: `${locale["cantLoad"]} <b>${escapeHTML(name)}</b> <i>(${escapeHTML(url)})</i> ${locale["formatServerError"]}${httpError ? `: <b>${httpError}</b>` : ` ${locale["unknownSuffix"]}.`}`,
+                    error: `${locale["cantLoad"]} <b>${escapeHTML(name)}</b> <i>(${escapeHTML(originalUrl)})</i> ${locale["formatServerError"]}${httpError ? `: <b>${httpError}</b>` : ` ${locale["unknownSuffix"]}.`}`,
                     type: type,
                     isIptvOrg,
                     params: {
@@ -689,7 +714,7 @@ const loadStream = async ({ type, url, api = false, name, lcn, logo, fullLogo, r
 
                 createErrorModal({
                     title: locale["channelError"],
-                    error: `${locale["cantLoad"]} <b>${escapeHTML(name)}</b> <i>(${escapeHTML(url)})</i> ${locale["decodingError"]}.`,
+                    error: `${locale["cantLoad"]} <b>${escapeHTML(name)}</b> <i>(${escapeHTML(originalUrl)})</i> ${locale["decodingError"]}.`,
                     info: videojsLog,
                     type: type,
                     isIptvOrg,
@@ -708,9 +733,13 @@ const loadStream = async ({ type, url, api = false, name, lcn, logo, fullLogo, r
                     .then(response => httpError = `${response.status} ${response.statusText}`)
                     .catch(() => {});
 
+                if (!httpError && type === "hls" && !http && !proxyAttempted && !originalUrl.startsWith("/api/hls-proxy") && await isHlsProxyAvailable()) {
+                    return loadStream({ type, url: toProxiedHlsUrl(originalUrl), api: false, name, lcn, logo, fullLogo, radio, http, feed, isIptvOrg, drm, fallbackType, fallbackURL, fallbackAPI, fallbackCSSFix, fallbackLicense, fallbackLicenseDetails, timeshift, proxyAttempted: true });
+                }
+
                 createErrorModal({
                     title: locale["channelError"],
-                    error: `${locale["cantLoad"]} <b>${escapeHTML(name)}</b> <i>(${escapeHTML(url)})</i> ${locale["serverError"]}${httpError ? `: <b>${httpError}</b>` : ` ${locale["unknownSuffix"]}`}.`,
+                    error: `${locale["cantLoad"]} <b>${escapeHTML(name)}</b> <i>(${escapeHTML(originalUrl)})</i> ${locale["serverError"]}${httpError ? `: <b>${httpError}</b>` : ` ${locale["unknownSuffix"]}`}.`,
                     type: type,
                     isIptvOrg,
                     params: {
@@ -1492,13 +1521,15 @@ const fetchCountryData = async (countryCode, regionCode) => {
 const isSamsungChannel = (ch) => {
     const url = (ch.url || "").toLowerCase();
     const logo = (ch.logo || "").toLowerCase();
-    return url.includes("jmp2.uk/stvp-") || url.includes("jmp2.uk/sam-") || logo.includes("samsungcloud.tv") || url.includes("samsungtvplus");
+    const subtitle = (ch.subtitle || "").toLowerCase();
+    return url.includes("jmp2.uk/stvp-") || url.includes("jmp2.uk/sam-") || logo.includes("samsungcloud.tv") || url.includes("samsungtvplus") || subtitle.startsWith("samsung tv");
 };
 
 const isPlutoChannel = (ch) => {
     const url = (ch.url || "").toLowerCase();
     const logo = (ch.logo || "").toLowerCase();
-    return url.includes("jmp2.uk/plu-") || url.includes("pluto.tv") || logo.includes("images.pluto.tv");
+    const subtitle = (ch.subtitle || "").toLowerCase();
+    return url.includes("jmp2.uk/plu-") || url.includes("pluto.tv") || logo.includes("images.pluto.tv") || subtitle.startsWith("pluto tv");
 };
 
 const getMainSourceLabel = (countryCode = selectedCountry) => {
