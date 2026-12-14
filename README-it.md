@@ -71,17 +71,15 @@ npm run dev
 ```
 Il server di sviluppo si avvia su `http://localhost:10000`.
 
-### Build per hosting statico
+### Build e Deploy (Hosting Statico)
 ```bash
 npm run build
 ```
-Compila il frontend in `dist/` e copia automaticamente `channels/` (incluso `channels/iptv/`) in `dist/channels/`. Puoi testare `dist/` in locale con:
+Compila il frontend in `dist/` e copia automaticamente `channels/` (inclusi `channels/iptv/`, `channels/fast/` e `channels/epg/`) in `dist/channels/`. Puoi testare `dist/` in locale con:
 ```bash
 npx vite preview --host 0.0.0.0 --port 4173
 ```
-Oppure pubblicare direttamente la cartella `dist/` su qualsiasi hosting statico (GitHub Pages, Cloudflare Pages, Netlify, Vercel, Nginx, ecc.).
 
-### Deploy su Render.com (Web Service)
+Puoi pubblicare `dist/` su **qualsiasi hosting statico** (Cloudflare Pages, GitHub Pages, Netlify, Vercel, Render Static Site, Nginx, Caddy, Apache, ecc.):
 - **Build Command**: `npm install && npm run build`
-- **Start Command**: `npx vite preview --host 0.0.0.0 --port $PORT`
-- **Consiglio Free Tier**: I servizi gratuiti di Render vanno in stand-by dopo 15 minuti di inattività. Puoi configurare un ping/cron job gratuito (es. [cron-job.org](https://cron-job.org) o [UptimeRobot](https://uptimerobot.com)) con una richiesta HTTP GET ogni 10–14 minuti.
+- **Cartella di pubblicazione / Output Directory**: `dist`
