@@ -11,16 +11,17 @@
 
 <br>
 
-**RebornZappr** è una web app statica e leggera per guardare canali TV e radio dal vivo direttamente nel browser. Unisce liste curate nazionali e regionali (come il digitale terrestre italiano e Freeview UK) a **oltre 13.500 canali da 190 paesi**, estratti da [iptv-org](https://github.com/iptv-org) e [Free-TV/IPTV](https://github.com/Free-TV/IPTV).
+**RebornZappr** è una web app statica e leggera per guardare canali TV e radio dal vivo direttamente nel browser. Unisce liste curate nazionali e regionali (come il digitale terrestre italiano e Freeview UK) a **oltre 21.000 canali da 190 paesi**, estratti da [iptv-org](https://github.com/iptv-org), [Free-TV/IPTV](https://github.com/Free-TV/IPTV) e piattaforme FAST (**Samsung TV Plus**, **Pluto TV** e **Plex** tramite `i.mjh.nz` / `BuddyChewChew`).
 
 ---
 
 ## ✨ Funzionalità
 
-- 🌍 **Filtro per Paese** — Cambia istantaneamente tra 190 paesi dalla barra in alto. Il sito scarica solo il file JSON compatto del paese scelto, restando veloce e 100% statico.
-- 🗃 **Ordinato e Ricercabile** — Loghi dei canali, badge HD/UHD/Radio/18+, ricerca istantanea e lista virtualizzata per scorrere senza lag anche paesi con più di 1.700 canali.
-- 📍 **Canali Nazionali e Regionali** — Supporta le liste regionali (es. regioni del digitale terrestre italiano) e la guida TV (EPG) dove disponibile.
-- 🌐 **Supporto Multi-Formato** — Riproduce HLS (`.m3u8`), DASH (`.mpd`), stream protetti da DRM ClearKey/Widevine, flussi diretti, Twitch e YouTube direttamente nel browser.
+- 🌍 **Filtro Paese Ricercabile** — Cerca e cambia istantaneamente tra 190 paesi dal selettore in alto. Il sito scarica solo il file JSON compatto del paese scelto, restando veloce e statico.
+- 🔢 **Ordinamento LCN e Lista Virtualizzata** — I canali sono ordinati per numero LCN nazionale (dove disponibile), con loghi, badge HD/UHD/Radio/18+, ricerca istantanea, sezioni dedicate **Samsung TV Plus** / **Pluto TV** e scorrimento virtualizzato fluido.
+- 📅 **EPG Statico Integrato** — Programmazione TV in tempo reale estratta per paese in file JSON compatti sotto `channels/epg/` (`10.000+` canali su `80` paesi).
+- 📍 **Canali Nazionali, Regionali e Multilingua** — Supporta liste regionali DTT e **72 lingue** nell'interfaccia.
+- 🌐 **Supporto Multi-Formato** — Riproduce HLS (`.m3u8`), DASH (`.mpd`), stream protetti da DRM ClearKey/Widevine, flussi diretti, Twitch e YouTube direttamente nel browser, con supporto opzionale `/api/hls-proxy` per i manifest con blocco CORS (`functions/api/hls-proxy.js` su Cloudflare Pages o middleware Vite `dev`/`preview`).
 - ⚡️ **Zapping da Tastiera** — Usa `PageUp` / `PageDown` per scorrere i canali, oppure digita il numero LCN sulla tastiera e premi `Invio`.
 
 ---
@@ -29,26 +30,30 @@
 
 Il progetto include due script Python (basati solo sulla libreria standard di Python 3):
 
-### 1. Canali Mondiali (`iptv-org` + `Free-TV/IPTV`)
-Genera i file JSON statici per singolo paese in `channels/iptv/` e l'indice `channels/iptv/countries.json`:
+### 1. Canali Mondiali, LCN, FAST ed EPG (`iptv-org` + `Free-TV/IPTV` + FAST)
+Genera i file JSON statici per singolo paese in `channels/iptv/`, l'indice `channels/iptv/countries.json`, i canali FAST italiani in `channels/fast/` e le guide TV in `channels/epg/`:
 
 ```bash
-# Scarica tutti i paesi da iptv-org + Free-TV/IPTV
+# Scarica tutti i paesi, LCN, canali FAST ed EPG live
 npm run fetch-iptv-org
 
 # Scarica verificando in parallelo gli stream attivi
 npm run fetch-iptv-org:check
 
-# Opzionale: genera solo alcuni paesi specifici
+# Opzionale: genera solo alcuni paesi o salta EPG/FAST
 python3 scripts/fetch_iptv_org.py --countries it,us,uk,fr,de
+python3 scripts/fetch_iptv_org.py --no-epg --no-fast
 ```
 
 ### 2. Aggiornamento DTT Italiano
-Aggiorna `channels/it/dtt/national.json` da una playlist M3U IPTV (stream, licenze DRM ed EPG):
+Aggiorna `channels/it/dtt/national.json` da una playlist M3U IPTV (stream, licenze DRM, ordinamento LCN ed EPG in `channels/epg/it-dtt.json`):
 
 ```bash
 # Aggiorna con verifica live dei flussi (consigliato)
 npm run update-channels:check
+
+# Estrai solo il JSON EPG senza toccare gli stream
+python3 scripts/update_channels_from_iptv.py --epg-only
 
 # Anteprima senza modificare i file
 npm run update-channels:dry
@@ -81,5 +86,6 @@ npx vite preview --host 0.0.0.0 --port 4173
 ```
 
 Puoi pubblicare `dist/` su **qualsiasi hosting statico** (Cloudflare Pages, GitHub Pages, Netlify, Vercel, Render Static Site, Nginx, Caddy, Apache, ecc.):
-- **Build Command**: `npm install && npm run build`
+- **Build Command**: `npm run build` *(la maggior parte dei provider installa già le dipendenze da `package-lock.json`; aggiungi `npm install &&` solo dove richiesto)*
 - **Cartella di pubblicazione / Output Directory**: `dist`
+- **Proxy HLS per Pluto TV / CORS (opzionale)**: `functions/api/hls-proxy.js` (per Cloudflare Pages Functions) e `vite.config.js` (`vite dev` / `vite preview`) forniscono l'endpoint `/api/hls-proxy` per i manifest HLS bloccati da CORS come Pluto TV, mentre gli stream diretti e Samsung TV Plus risolto funzionano anche su hosting statici puri.
