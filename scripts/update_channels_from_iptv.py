@@ -414,6 +414,7 @@ def main():
     parser.add_argument("--no-backup", action="store_true", help="Do not create a backup file before saving")
     parser.add_argument("--sort-lcn", action="store_true", help="Sort channels in target JSON by LCN ascending")
     parser.add_argument("--no-epg", action="store_true", help="Skip extracting EPG schedules to JSON")
+    parser.add_argument("--epg-only", action="store_true", help="Only extract EPG to --epg-out without updating streams")
     parser.add_argument("--epg-url", action="append", help="XMLTV EPG URL(s) to extract (defaults to M3U x-tvg-url or IT XMLTV sources)")
     parser.add_argument("--epg-out", default=DEFAULT_EPG_OUT, help=f"Output EPG JSON path (default: {DEFAULT_EPG_OUT})")
     parser.add_argument("--epg-hours", type=int, default=24, help="Future EPG window in hours (default: 24)")
@@ -445,23 +446,26 @@ def main():
         if "name" in ch:
             by_norm_name[normalize_str(ch["name"])] = ch
 
-    # 2. Fetch & Parse M3U
-    m3u_source = args.file if args.file else args.url
-    print(f"Fetching M3U from: {m3u_source} ...")
-    try:
-        m3u_text = fetch_m3u_content(m3u_source, is_file=bool(args.file))
-    except Exception as e:
-        print(f"Error fetching M3U: {e}", file=sys.stderr)
-        sys.exit(1)
+    # 2. Fetch & Parse M3U (unless --epg-only)
+    header_attrs: Dict[str, str] = {}
+    m3u_channels: List[Dict[str, Any]] = []
+    if not args.epg_only:
+        m3u_source = args.file if args.file else args.url
+        print(f"Fetching M3U from: {m3u_source} ...")
+        try:
+            m3u_text = fetch_m3u_content(m3u_source, is_file=bool(args.file))
+        except Exception as e:
+            print(f"Error fetching M3U: {e}", file=sys.stderr)
+            sys.exit(1)
 
-    header_attrs, m3u_channels = parse_m3u(m3u_text)
-    print(f"Parsed {len(m3u_channels)} valid channels from M3U playlist.")
-    if header_attrs.get("x-tvg-url"):
-        print(f"Found EPG TVG URL in M3U: {header_attrs['x-tvg-url']}")
+        header_attrs, m3u_channels = parse_m3u(m3u_text)
+        print(f"Parsed {len(m3u_channels)} valid channels from M3U playlist.")
+        if header_attrs.get("x-tvg-url"):
+            print(f"Found EPG TVG URL in M3U: {header_attrs['x-tvg-url']}")
 
     # 3. Optional concurrent stream health check
     stream_status: Dict[int, Tuple[bool, int, str]] = {}
-    if args.check_streams:
+    if args.check_streams and m3u_channels:
         socket.setdefaulttimeout(args.timeout)
         print(f"\nChecking stream availability concurrently ({len(m3u_channels)} streams, timeout {args.timeout}s)...")
         tasks = list(enumerate(m3u_channels))
@@ -552,7 +556,7 @@ def main():
 
     # 6. Optional LCN sorting
     lcn_sorted = False
-    if args.sort_lcn or added_count > 0:
+    if not args.epg_only and (args.sort_lcn or added_count > 0):
         json_channels.sort(key=lambda ch: (ch.get("lcn") is None, float(ch.get("lcn") or 0), ch.get("name", "").casefold()))
         lcn_sorted = True
 
@@ -644,7 +648,7 @@ def main():
         print(f"  - Channels with EPG:    {epg_written}")
     print("=" * 50)
 
-    if not args.dry_run and (updated_count > 0 or added_count > 0 or lcn_sorted):
+    if not args.dry_run and not args.epg_only and (updated_count > 0 or added_count > 0 or lcn_sorted):
         if not args.no_backup:
             ts = datetime.now().strftime("%Y%m%d_%H%M%S")
             backup_path = f"{target_path}.bak.{ts}"

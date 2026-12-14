@@ -16,7 +16,7 @@ const escapeHTML = (str = "") => String(str)
     .replaceAll('"', "&quot;")
     .replaceAll("'", "&#39;");
 
-let ipLocation = await fetch("https://zappr.stream/cdn-cgi/trace", { signal: AbortSignal.timeout(3000) })
+let ipLocation = await fetch("https://one.one.one.one/cdn-cgi/trace", { signal: AbortSignal.timeout(3000) })
     .then(response => {
         if (!response.ok) return "xx";
         return response.text();
@@ -36,7 +36,7 @@ await fetch("/config.json")
         window["zappr"] = {
             "config": {
                 "channels": {
-                    "host": "https://channels.zappr.stream"
+                    "host": "/channels"
                 },
                 "backend": {
                     "host": {
@@ -46,14 +46,14 @@ await fetch("/config.json")
                     }
                 },
                 "logos": {
-                    "host": "https://channels.zappr.stream/logos",
+                    "host": "/channels/logos",
                     "optimized": true
                 },
                 "epg": {
-                    "host": "https://epg.zappr.stream"
+                    "host": ""
                 },
                 "fast": {
-                    "host": "https://fast.zappr.stream"
+                    "host": "/channels/fast"
                 },
                 "urgentalerts": {
                     "host": ""
@@ -1492,7 +1492,7 @@ const fetchCountryData = async (countryCode, regionCode) => {
 const isSamsungChannel = (ch) => {
     const url = (ch.url || "").toLowerCase();
     const logo = (ch.logo || "").toLowerCase();
-    return url.includes("jmp2.uk/sam-") || logo.includes("samsungcloud.tv") || url.includes("samsungtvplus");
+    return url.includes("jmp2.uk/stvp-") || url.includes("jmp2.uk/sam-") || logo.includes("samsungcloud.tv") || url.includes("samsungtvplus");
 };
 
 const isPlutoChannel = (ch) => {
@@ -2532,33 +2532,46 @@ const loadEPGForCountry = async (countryCode) => {
 
     const tasks = [];
     if (countryMeta.hasEpg && countryMeta.location) {
-        tasks.push(
-            fetch(getEPGURL(`${countryMeta.location}/national`))
-                .then(response => response.ok ? response.json() : {})
-                .then(async json => {
-                    window.zappr.nationalEPG = json || {};
-                    const region = localStorage.getItem("region");
-                    if (region != null && region != "national") {
-                        await fetch(getEPGURL(`${countryMeta.location}/regional/${region}`))
-                            .then(response => response.ok ? response.json() : {})
-                            .then(regJson => {
-                                window.zappr.regionalEPG = regJson || {};
-                                mergedEPG = merge({}, mergedEPG, window.zappr.nationalEPG, window.zappr.regionalEPG);
-                            })
-                            .catch(() => {
-                                mergedEPG = merge({}, mergedEPG, window.zappr.nationalEPG);
-                            });
-                    } else {
-                        mergedEPG = merge({}, mergedEPG, window.zappr.nationalEPG);
-                    }
-                })
-                .catch(() => {})
-        );
+        if (zappr.config?.epg?.host) {
+            tasks.push(
+                fetch(getEPGURL(`${countryMeta.location}/national`))
+                    .then(response => response.ok ? response.json() : {})
+                    .then(async json => {
+                        window.zappr.nationalEPG = json || {};
+                        const region = localStorage.getItem("region");
+                        if (region != null && region != "national") {
+                            await fetch(getEPGURL(`${countryMeta.location}/regional/${region}`))
+                                .then(response => response.ok ? response.json() : {})
+                                .then(regJson => {
+                                    window.zappr.regionalEPG = regJson || {};
+                                    mergedEPG = merge({}, mergedEPG, window.zappr.nationalEPG, window.zappr.regionalEPG);
+                                })
+                                .catch(() => {
+                                    mergedEPG = merge({}, mergedEPG, window.zappr.nationalEPG);
+                                });
+                        } else {
+                            mergedEPG = merge({}, mergedEPG, window.zappr.nationalEPG);
+                        }
+                    })
+                    .catch(() => {})
+            );
+        }
         tasks.push(
             fetch(`${zappr.config.channels.host}/epg/${countryCode}-dtt.json`)
                 .then(response => response.ok ? response.json() : {})
                 .then(dttEpg => {
                     mergedEPG = merge({}, dttEpg || {}, mergedEPG);
+                })
+                .catch(() => {})
+        );
+    }
+
+    if (countryMeta.hasFast) {
+        tasks.push(
+            fetch(`${zappr.config.channels.host}/epg/${countryCode}-fast.json`)
+                .then(response => response.ok ? response.json() : {})
+                .then(fastEpg => {
+                    mergedEPG = merge({}, mergedEPG, fastEpg || {});
                 })
                 .catch(() => {})
         );
@@ -2920,6 +2933,6 @@ document.querySelector("#epg-previous-day").addEventListener("click", () => {
 });
 
 if (window.self !== window.top && document.referrer && (new URL(document.referrer).hostname.endsWith("kritere.com") || new URL(document.referrer).hostname.endsWith("musicletter.it"))) {
-    document.body.innerHTML = `<div id="block-message"><h2>Questo sito sta incorporando Zappr, un sito gratuito per guardare la TV italiana online, coprendone il nome e generando introiti tramite la pubblicità.</h2><a href="https://zappr.stream" class="button primary" target="_blank">Clicca qui per passare alla versione vera di Zappr (senza pubblicità e a schermo intero).</a></div>`;
-    window.addEventListener("click", () => window.open("https://zappr.stream", "_blank"));
+    document.body.innerHTML = `<div id="block-message"><h2>Questo sito sta incorporando RebornZappr, un sito gratuito per guardare la TV online, coprendone il nome e generando introiti tramite la pubblicità.</h2><a href="${window.location.origin}" class="button primary" target="_blank">Clicca qui per aprire RebornZappr a schermo intero senza pubblicità.</a></div>`;
+    window.addEventListener("click", () => window.open(window.location.origin, "_blank"));
 };

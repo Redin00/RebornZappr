@@ -22,7 +22,7 @@ html, body, video, [data-shaka-player-container] {
     align-content: center;
 }
 .shaka-spacer:after {
-    content: "https://zappr.stream";
+    content: "RebornZappr";
     font-size: 0.75rem;
     margin-top: -0.75rem;
 }

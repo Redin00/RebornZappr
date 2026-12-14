@@ -61,9 +61,21 @@ from epg_utils import (
 
 DEFAULT_OUTPUT_DIR = os.path.join(PROJECT_ROOT, "channels", "iptv")
 DEFAULT_EPG_DIR = os.path.join(PROJECT_ROOT, "channels", "epg")
+DEFAULT_FAST_DIR = os.path.join(PROJECT_ROOT, "channels", "fast")
 
 IPTV_ORG_API_BASE = "https://iptv-org.github.io/api"
 FREE_TV_M3U_URL = "https://raw.githubusercontent.com/Free-TV/IPTV/master/playlist.m3u8"
+BUDDY_FAST_PLAYLISTS_BASE = "https://raw.githubusercontent.com/BuddyChewChew/app-m3u-generator/main/playlists"
+FAST_PLAYLIST_REGIONS: Dict[str, Tuple[str, ...]] = {
+    "samsungtvplus": ("at", "ca", "ch", "de", "es", "fr", "gb", "in", "it", "kr", "us"),
+    "plutotv": ("ar", "br", "ca", "cl", "de", "dk", "es", "fr", "gb", "it", "mx", "no", "se", "us"),
+    "plex": ("au", "ca", "es", "fr", "gb", "mx", "nz", "us"),
+}
+FAST_PROVIDER_LABELS: Dict[str, str] = {
+    "samsungtvplus": "Samsung TV Plus",
+    "plutotv": "Pluto TV",
+    "plex": "Plex",
+}
 API_ENDPOINTS = (
     "countries.json",
     "channels.json",
@@ -443,6 +455,94 @@ def parse_freetv_playlist(
     return entries
 
 
+def detect_fast_provider(url: str, logo: str = "") -> str:
+    """Identify FAST provider ('samsung', 'pluto', 'plex') or '' for regular channels."""
+    u = (url or "").lower()
+    l = (logo or "").lower()
+    if "jmp2.uk/stvp-" in u or "jmp2.uk/sam-" in u or "samsungtvplus" in u or "samsungcloud.tv" in l:
+        return "samsung"
+    if "jmp2.uk/plu-" in u or "pluto.tv" in u or "images.pluto.tv" in l:
+        return "pluto"
+    if "plex.tv" in u:
+        return "plex"
+    return ""
+
+
+def parse_fast_m3u(m3u_text: str, cc_upper: str, provider: str) -> List[Dict[str, Any]]:
+    """Parse BuddyChewChew Samsung TV Plus / Pluto TV / Plex M3U playlists."""
+    entries: List[Dict[str, Any]] = []
+    curr: Optional[Dict[str, Any]] = None
+
+    for raw_line in m3u_text.splitlines():
+        line = raw_line.strip()
+        if not line:
+            continue
+        if line.startswith("#EXTINF:"):
+            id_m = re.search(r'tvg-id="([^"]*)"', line)
+            chno_m = re.search(r'tvg-chno="([^"]*)"', line)
+            name_m = re.search(r'tvg-name="([^"]*)"', line)
+            logo_m = re.search(r'tvg-logo="([^"]*)"', line)
+            group_m = re.search(r'group-title="([^"]*)"', line)
+            comma_name = line.rsplit(",", 1)[-1].strip()
+            name = (name_m.group(1) if name_m and name_m.group(1).strip() else comma_name).strip()
+            curr = {
+                "cc": cc_upper,
+                "provider": provider,
+                "tvg_id": (id_m.group(1) if id_m else "").strip(),
+                "lcn": parse_lcn_value(chno_m.group(1) if chno_m else None),
+                "name": name,
+                "logo": (logo_m.group(1) if logo_m else "").strip(),
+                "group": (group_m.group(1) if group_m else "").strip(),
+            }
+        elif curr is not None and not line.startswith("#"):
+            url = line.strip()
+            if url.startswith(("http://", "https://")) and curr["name"]:
+                curr["type"] = detect_stream_type(url)
+                curr["url"] = url
+                entries.append(curr)
+            curr = None
+
+    return entries
+
+
+def fetch_all_fast_entries(
+    workers: int,
+    cache_dir: Optional[str],
+    filter_countries: Optional[Set[str]],
+) -> List[Dict[str, Any]]:
+    """Fetch Samsung TV Plus, Pluto TV, and Plex playlists per country concurrently."""
+    tasks: List[Tuple[str, str, str]] = []
+    for provider, regions in FAST_PLAYLIST_REGIONS.items():
+        for reg in regions:
+            cc_upper = "UK" if reg == "gb" else reg.upper()
+            if filter_countries and cc_upper not in filter_countries:
+                continue
+            tasks.append((provider, reg, cc_upper))
+
+    if not tasks:
+        return []
+
+    def _fetch_one(item: Tuple[str, str, str]) -> List[Dict[str, Any]]:
+        provider, reg, cc_upper = item
+        url = f"{BUDDY_FAST_PLAYLISTS_BASE}/{provider}_{reg}.m3u"
+        try:
+            raw = fetch_bytes(
+                url,
+                cache_dir=cache_dir,
+                cache_name=f"fast_{provider}_{reg}.m3u",
+                timeout=20.0,
+            )
+            return parse_fast_m3u(raw.decode("utf-8", errors="replace"), cc_upper, provider)
+        except Exception:
+            return []
+
+    all_entries: List[Dict[str, Any]] = []
+    with concurrent.futures.ThreadPoolExecutor(max_workers=min(12, max(1, workers))) as executor:
+        for res in executor.map(_fetch_one, tasks):
+            all_entries.extend(res)
+    return all_entries
+
+
 def fetch_and_extract_country_epg(
     cc_lower: str,
     urls: List[str],
@@ -561,6 +661,11 @@ def main() -> None:
         help=f"Directory for EPG JSON files (default: {DEFAULT_EPG_DIR})",
     )
     parser.add_argument(
+        "--fast-dir",
+        default=DEFAULT_FAST_DIR,
+        help=f"Directory for curated FAST JSON files (default: {DEFAULT_FAST_DIR})",
+    )
+    parser.add_argument(
         "--countries",
         help="Comma-separated ISO country codes to build (e.g. it,us,uk)",
     )
@@ -596,6 +701,11 @@ def main() -> None:
         "--no-freetv",
         action="store_true",
         help="Skip merging Free-TV/IPTV curated HD playlist & LCNs",
+    )
+    parser.add_argument(
+        "--no-fast",
+        action="store_true",
+        help="Skip merging Samsung TV Plus / Pluto TV / Plex FAST playlists",
     )
     parser.add_argument(
         "--include-nsfw",
@@ -920,6 +1030,84 @@ def main() -> None:
             ch_list.append(new_entry)
             freetv_added += 1
 
+    # Merge BuddyChewChew / i.mjh.nz FAST playlists (Samsung TV Plus, Pluto TV, Plex)
+    fast_added = 0
+    fast_enriched = 0
+    if not args.no_fast:
+        print("Fetching FAST playlists (Samsung TV Plus, Pluto TV, Plex)...")
+        fast_entries = fetch_all_fast_entries(args.workers, args.cache_dir, filter_countries)
+        print(f"  - FAST playlists parsed: {len(fast_entries)} entries")
+
+        existing_fast_idx: Dict[str, Dict[Tuple[str, str], Dict[str, Any]]] = {}
+        for cc_low, payload in per_country_payloads.items():
+            idx_map: Dict[Tuple[str, str], Dict[str, Any]] = {}
+            for ch in payload["channels"]:
+                prov = detect_fast_provider(ch.get("url", ""), ch.get("logo", ""))
+                idx_map.setdefault((normalize_name(ch["name"]), prov), ch)
+            existing_fast_idx[cc_low] = idx_map
+
+        for f_ent in fast_entries:
+            cc_upper = f_ent["cc"]
+            if cc_upper not in countries_map:
+                continue
+            cc_lower = cc_upper.lower()
+            cc_info = countries_map[cc_upper]
+            if cc_lower not in per_country_payloads:
+                per_country_payloads[cc_lower] = {
+                    "country": cc_lower,
+                    "name": cc_info["name"],
+                    "flag": cc_info.get("flag", ""),
+                    "channels": [],
+                }
+                countries_index[cc_lower] = {
+                    "name": cc_info["name"],
+                    "flag": cc_info.get("flag", ""),
+                    "count": 0,
+                }
+                existing_fast_idx[cc_lower] = {}
+
+            ch_list = per_country_payloads[cc_lower]["channels"]
+            idx_map = existing_fast_idx[cc_lower]
+            f_norm = normalize_name(f_ent["name"])
+            short_prov = "samsung" if f_ent["provider"] == "samsungtvplus" else ("pluto" if f_ent["provider"] == "plutotv" else "plex")
+            match = idx_map.get((f_norm, short_prov)) or idx_map.get((f_norm, ""))
+
+            if match:
+                if f_ent["provider"] in ("samsungtvplus", "plutotv") and f_ent["url"] != match.get("url"):
+                    if "fallback" not in match:
+                        match["fallback"] = {"type": f_ent["type"], "url": f_ent["url"]}
+                if not match.get("logo") and f_ent["logo"]:
+                    match["logo"] = f_ent["logo"]
+                if match.get("_real_lcn") is None and f_ent["lcn"] is not None:
+                    match["_real_lcn"] = f_ent["lcn"]
+                if f_ent["tvg_id"]:
+                    match.setdefault("_cands", []).append(f_ent["tvg_id"])
+                fast_enriched += 1
+            else:
+                prov_label = FAST_PROVIDER_LABELS.get(f_ent["provider"], f_ent["provider"])
+                sub_parts = [prov_label]
+                if f_ent.get("group"):
+                    sub_parts.append(f_ent["group"])
+                new_entry: Dict[str, Any] = {
+                    "lcn": len(ch_list) + 1,
+                    "name": f_ent["name"],
+                    "type": f_ent["type"],
+                    "url": f_ent["url"],
+                    "subtitle": " · ".join(sub_parts),
+                }
+                if f_ent.get("group"):
+                    new_entry["category"] = f_ent["group"]
+                if f_ent.get("logo"):
+                    new_entry["logo"] = f_ent["logo"]
+                if f_ent["url"].startswith("http://"):
+                    new_entry["http"] = True
+                if f_ent["lcn"] is not None:
+                    new_entry["_real_lcn"] = f_ent["lcn"]
+                new_entry["_cands"] = [f_ent["tvg_id"]] if f_ent.get("tvg_id") else []
+                ch_list.append(new_entry)
+                idx_map[(f_norm, short_prov)] = new_entry
+                fast_added += 1
+
     # Sort every country by real LCN ascending, then alphabetically
     total_channels = 0
     total_real_lcn = 0
@@ -985,6 +1173,8 @@ def main() -> None:
     print(f"  - Total channel entries:     {total_channels}")
     print(f"  - Channels with real LCN:    {total_real_lcn}")
     print(f"  - Free-TV added / fallbacks: {freetv_added} / {freetv_fallbacks}")
+    if not args.no_fast:
+        print(f"  - FAST added / enriched:     {fast_added} / {fast_enriched}")
     if not args.no_epg:
         print(f"  - Countries with EPG:        {len(epg_payloads)}")
         print(f"  - Channels with live EPG:    {epg_matched_channels}")
@@ -1041,7 +1231,7 @@ def main() -> None:
         if not filter_countries:
             for existing in glob.glob(os.path.join(epg_dir, "*.json")):
                 base = os.path.basename(existing)
-                if base == "it-dtt.json":
+                if base in ("it-dtt.json", "it-fast.json"):
                     continue
                 cc_name = base[:-5]
                 if cc_name not in epg_payloads:
@@ -1053,6 +1243,59 @@ def main() -> None:
             with open(epg_path, "w", encoding="utf-8") as f:
                 f.write(raw_epg)
             epg_bytes += len(raw_epg.encode("utf-8"))
+
+    # Write static FAST file + EPG for curated Italy (replaces fast.zappr.stream)
+    if not args.no_fast and "it" in per_country_payloads:
+        it_channels = per_country_payloads["it"]["channels"]
+        it_samsung = [dict(c) for c in it_channels if detect_fast_provider(c.get("url", ""), c.get("logo", "")) == "samsung"]
+        it_pluto = [dict(c) for c in it_channels if detect_fast_provider(c.get("url", ""), c.get("logo", "")) == "pluto"]
+        it_samsung.sort(key=lambda c: (float(c.get("lcn") or 9999), c["name"].casefold()))
+        it_pluto.sort(key=lambda c: (float(c.get("lcn") or 9999), c["name"].casefold()))
+
+        fast_it_list: List[Dict[str, Any]] = []
+        next_sam_lcn = 4001
+        if it_samsung:
+            fast_it_list.append({"categorySeparator": "Samsung TV Plus", "id": "samsung-tv-plus"})
+            for ch in it_samsung:
+                raw_lcn = ch.get("lcn")
+                ch["lcn"] = raw_lcn if isinstance(raw_lcn, (int, float)) and 4000 <= raw_lcn < 5000 else next_sam_lcn
+                next_sam_lcn = max(next_sam_lcn + 1, int(ch["lcn"]) + 1)
+                fast_it_list.append(ch)
+        next_plu_lcn = 5001
+        if it_pluto:
+            fast_it_list.append({"categorySeparator": "Pluto TV", "id": "pluto-tv"})
+            for ch in it_pluto:
+                ch["lcn"] = next_plu_lcn
+                next_plu_lcn += 1
+                fast_it_list.append(ch)
+
+        if fast_it_list:
+            fast_dir = args.fast_dir
+            if not os.path.isabs(fast_dir):
+                fast_dir = os.path.join(PROJECT_ROOT, fast_dir)
+            it_fast_dir = os.path.join(fast_dir, "it")
+            os.makedirs(it_fast_dir, exist_ok=True)
+            it_fast_path = os.path.join(it_fast_dir, "channels.json")
+            with open(it_fast_path, "w", encoding="utf-8") as ff:
+                json.dump({"channels": fast_it_list}, ff, separators=(",", ":"), ensure_ascii=False)
+            print(f"Wrote curated IT FAST list ({len(it_samsung)} Samsung + {len(it_pluto)} Pluto) -> {it_fast_path}")
+
+            if not args.no_epg and "it" in epg_payloads:
+                epg_dir_resolved = args.epg_dir
+                if not os.path.isabs(epg_dir_resolved):
+                    epg_dir_resolved = os.path.join(PROJECT_ROOT, epg_dir_resolved)
+                os.makedirs(epg_dir_resolved, exist_ok=True)
+                it_epg_map = epg_payloads["it"].get("epg", {})
+                it_fast_epg = {}
+                for ch in fast_it_list:
+                    epg_ref = ch.get("epg")
+                    if isinstance(epg_ref, dict) and epg_ref.get("id") in it_epg_map:
+                        it_fast_epg[epg_ref["id"]] = it_epg_map[epg_ref["id"]]
+                if it_fast_epg:
+                    it_fast_epg_path = os.path.join(epg_dir_resolved, "it-fast.json")
+                    with open(it_fast_epg_path, "w", encoding="utf-8") as ef:
+                        json.dump({"epg": it_fast_epg}, ef, separators=(",", ":"), ensure_ascii=False)
+                    print(f"Wrote IT FAST EPG ({len(it_fast_epg)} channels) -> {it_fast_epg_path}")
 
     print(f"Wrote {len(per_country_payloads)} country files + countries.json to {out_dir} ({total_bytes / (1024 * 1024):.2f} MB)")
     if not args.no_epg:

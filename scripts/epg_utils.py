@@ -20,6 +20,13 @@ USER_AGENT = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Ge
 
 EPGSHARE_INDEX_URL = "https://epgshare01.online/epgshare01/"
 IPTV_EPG_INDEX_URL = "https://iptv-epg.org/"
+MJH_NZ_BASE_URL = "https://i.mjh.nz"
+
+MJH_FAST_EPG_REGIONS: Dict[str, Tuple[str, ...]] = {
+    "SamsungTVPlus": ("at", "ca", "ch", "de", "es", "fr", "gb", "in", "it", "kr", "us"),
+    "PlutoTV": ("ar", "br", "ca", "cl", "de", "dk", "es", "fr", "gb", "it", "mx", "no", "se", "us"),
+    "Plex": ("au", "ca", "es", "fr", "gb", "mx", "nz", "us"),
+}
 
 _NORM_RE = re.compile(r"[^a-z0-9]")
 
@@ -152,6 +159,11 @@ def discover_epg_sources(
                 add_url(m.group(1), f"{EPGSHARE_INDEX_URL}{fname}")
     except Exception:
         pass
+
+    # 4. i.mjh.nz dedicated FAST XMLTV guides (Samsung TV Plus, Pluto TV, Plex)
+    for service, regions in MJH_FAST_EPG_REGIONS.items():
+        for reg in regions:
+            add_url(reg, f"{MJH_NZ_BASE_URL}/{service}/{reg}.xml.gz")
 
     return country_urls
 
