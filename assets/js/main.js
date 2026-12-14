@@ -1532,6 +1532,13 @@ const isPlutoChannel = (ch) => {
     return url.includes("jmp2.uk/plu-") || url.includes("pluto.tv") || logo.includes("images.pluto.tv") || subtitle.startsWith("pluto tv");
 };
 
+const isPlexChannel = (ch) => {
+    const url = (ch.url || "").toLowerCase();
+    const logo = (ch.logo || "").toLowerCase();
+    const subtitle = (ch.subtitle || "").toLowerCase();
+    return url.includes("plex.tv") || logo.includes("plex.tv") || subtitle.startsWith("plex");
+};
+
 const getMainSourceLabel = (countryCode = selectedCountry) => {
     const meta = countries[countryCode];
     if (meta && meta.location) return locale["mainSource"];
@@ -1546,33 +1553,55 @@ const getMainSourceLabel = (countryCode = selectedCountry) => {
 
                 const hasExistingSamsung = window.zappr.channels.some(ch => ch.categorySeparator === "Samsung TV Plus");
                 const hasExistingPluto = window.zappr.channels.some(ch => ch.categorySeparator === "Pluto TV");
+                const hasExistingPlex = window.zappr.channels.some(ch => ch.categorySeparator === "Plex");
                 const samsungChannels = [];
                 const plutoChannels = [];
+                const plexChannels = [];
                 const regularChannels = [];
 
                 for (const ch of iptvData.channels) {
                     const entry = { ...ch, iptvOrg: true };
                     if (isSamsungChannel(entry)) samsungChannels.push(entry);
                     else if (isPlutoChannel(entry)) plutoChannels.push(entry);
+                    else if (isPlexChannel(entry)) plexChannels.push(entry);
                     else regularChannels.push(entry);
                 }
 
                 if (window.zappr.channels.length > 0) {
-                    const maxExistingLcn = window.zappr.channels.reduce((max, ch) => (typeof ch.lcn === "number" && ch.lcn > max ? ch.lcn : max), 4999);
-                    let nextLcn = Math.max(5000, maxExistingLcn + 1);
-                    const assignLcns = (list) => list.map(ch => ({ ...ch, lcn: nextLcn++ }));
+                    const maxNonFastLcn = window.zappr.channels.reduce(
+                        (max, ch) => (typeof ch.lcn === "number" && ch.lcn < 4000 && ch.lcn > max ? ch.lcn : max),
+                        900
+                    );
+                    let nextRegLcn = maxNonFastLcn + 1;
+                    const maxFastLcn = window.zappr.channels.reduce(
+                        (max, ch) => (typeof ch.lcn === "number" && ch.lcn > max ? ch.lcn : max),
+                        4999
+                    );
+                    let nextFastLcn = Math.max(5001, maxFastLcn + 1);
 
                     if (regularChannels.length > 0) {
                         window.zappr.channels.push({ categorySeparator: locale["iptvOrgSource"], id: "iptv-org" });
-                        window.zappr.channels = window.zappr.channels.concat(assignLcns(regularChannels));
+                        window.zappr.channels = window.zappr.channels.concat(
+                            regularChannels.map(ch => ({ ...ch, lcn: nextRegLcn++ }))
+                        );
                     }
                     if (!hasExistingSamsung && samsungChannels.length > 0) {
                         window.zappr.channels.push({ categorySeparator: "Samsung TV Plus", id: "samsung-tv-plus" });
-                        window.zappr.channels = window.zappr.channels.concat(assignLcns(samsungChannels));
+                        window.zappr.channels = window.zappr.channels.concat(
+                            samsungChannels.map(ch => ({ ...ch, lcn: nextFastLcn++ }))
+                        );
                     }
                     if (!hasExistingPluto && plutoChannels.length > 0) {
                         window.zappr.channels.push({ categorySeparator: "Pluto TV", id: "pluto-tv" });
-                        window.zappr.channels = window.zappr.channels.concat(assignLcns(plutoChannels));
+                        window.zappr.channels = window.zappr.channels.concat(
+                            plutoChannels.map(ch => ({ ...ch, lcn: nextFastLcn++ }))
+                        );
+                    }
+                    if (!hasExistingPlex && plexChannels.length > 0) {
+                        window.zappr.channels.push({ categorySeparator: "Plex", id: "plex" });
+                        window.zappr.channels = window.zappr.channels.concat(
+                            plexChannels.map(ch => ({ ...ch, lcn: nextFastLcn++ }))
+                        );
                     }
                     fastChannelsPresent = true;
                 } else {
@@ -1585,6 +1614,11 @@ const getMainSourceLabel = (countryCode = selectedCountry) => {
                     if (plutoChannels.length > 0) {
                         window.zappr.channels.push({ categorySeparator: "Pluto TV", id: "pluto-tv" });
                         window.zappr.channels = window.zappr.channels.concat(plutoChannels);
+                        fastChannelsPresent = true;
+                    }
+                    if (plexChannels.length > 0) {
+                        window.zappr.channels.push({ categorySeparator: "Plex", id: "plex" });
+                        window.zappr.channels = window.zappr.channels.concat(plexChannels);
                         fastChannelsPresent = true;
                     }
                 }
@@ -1819,27 +1853,41 @@ const isElementInViewport = (el) => {
 };
 const sourceHeaderOnScroll = () => {
     requestAnimationFrame(() => {
-        const firstVisibleElement = new URLSearchParams(location.search).get("androidtv") === null ? Array.from(document.querySelectorAll("*:not(.hbbtv-channels) > .channel")).filter(el => isElementInViewport(el))[0] : document.querySelectorAll("*:not(.hbbtv-channels) > .channel")[document.querySelectorAll("*:not(.hbbtv-channels) > .channel").length - 1];
-        if (firstVisibleElement) {
-            const currentSource = firstVisibleElement.dataset.category ? firstVisibleElement.dataset.category : getMainSourceLabel();
-            if (lastSource != currentSource) {
-                document.querySelector(".current-source").innerText = currentSource;
-                lastSource = currentSource;
-                currentCategory = categoryIndexes.indexOf(zappr.channels.indexOf(zappr.channels.filter(el => el.categorySeparator === currentSource)[0]));
-                if (currentCategory === 0) {
-                    document.querySelector(".source-header").classList.remove("last-source");
-                    document.querySelector(".source-header").classList.add("first-source");
-                } else if (currentCategory === categoryIndexes.length - 1) {
-                    document.querySelector(".source-header").classList.remove("first-source");
-                    document.querySelector(".source-header").classList.add("last-source");
-                } else {
-                    document.querySelector(".source-header").classList.remove("first-source");
-                    document.querySelector(".source-header").classList.remove("last-source");
-                };
-            };
-        };
+        if (!categoryIndexes || categoryIndexes.length <= 1) return;
+        const channelsEl = document.querySelector("#channels");
+        const sourceHeader = document.querySelector(".source-header");
+        if (!channelsEl || !sourceHeader) return;
+
+        const headerStickyH = !sourceHeader.hasAttribute("hidden") ? sourceHeader.offsetHeight : 0;
+        const preListH = virtualList.topSpacer ? Math.max(0, virtualList.topSpacer.offsetTop - headerStickyH) : 0;
+        const contentY = Math.max(0, channelsEl.scrollTop - preListH + 12);
+        const isAndroidTv = new URLSearchParams(location.search).get("androidtv") !== null;
+        const topIdx = isAndroidTv
+            ? Math.max(0, zappr.channels.length - 1)
+            : virtualList.findStartIndex(contentY);
+
+        const activeCatIdx = Math.max(0, categoryIndexes.findLastIndex(idx => topIdx >= idx));
+        const currentSource = activeCatIdx > 0 && zappr.channels[categoryIndexes[activeCatIdx]]
+            ? zappr.channels[categoryIndexes[activeCatIdx]].categorySeparator
+            : getMainSourceLabel();
+
+        if (lastSource !== currentSource || currentCategory !== activeCatIdx) {
+            const curSrcEl = sourceHeader.querySelector(".current-source");
+            if (curSrcEl) curSrcEl.innerText = currentSource;
+            lastSource = currentSource;
+            currentCategory = activeCatIdx;
+            if (currentCategory === 0) {
+                sourceHeader.classList.remove("last-source");
+                sourceHeader.classList.add("first-source");
+            } else if (currentCategory === categoryIndexes.length - 1) {
+                sourceHeader.classList.remove("first-source");
+                sourceHeader.classList.add("last-source");
+            } else {
+                sourceHeader.classList.remove("first-source");
+                sourceHeader.classList.remove("last-source");
+            }
+        }
     });
-    
 };
 
 let epgUpdateLastCallTime = 0;
@@ -1879,20 +1927,32 @@ document.querySelector("#loading").animate({
     fill: "forwards"
 });
 
+const scrollToCategory = (catIdx) => {
+    if (!categoryIndexes || categoryIndexes.length <= 1) return;
+    const clampedIdx = Math.max(0, Math.min(catIdx, categoryIndexes.length - 1));
+    const channelsEl = document.querySelector("#channels");
+    const sourceHeader = document.querySelector(".source-header");
+    if (clampedIdx === 0) {
+        channelsEl.scrollTo({ top: 0, behavior: "smooth" });
+        return;
+    }
+    const targetItemIndex = categoryIndexes[clampedIdx];
+    const headerStickyH = sourceHeader && !sourceHeader.hasAttribute("hidden") ? sourceHeader.offsetHeight : 0;
+    const preListH = virtualList.topSpacer ? Math.max(0, virtualList.topSpacer.offsetTop - headerStickyH) : 0;
+    const targetOffset = (virtualList.itemOffsets[targetItemIndex] || 0) + preListH;
+    channelsEl.scrollTo({ top: targetOffset, behavior: "smooth" });
+};
+
 const prevSourceBtn = document.querySelector(".source-header .previous");
 const nextSourceBtn = document.querySelector(".source-header .next");
 if (prevSourceBtn) {
     prevSourceBtn.addEventListener("click", () => {
-        if (categoryIndexes.length > 1) {
-            virtualList.scrollToIndex(currentCategory === 1 ? 0 : categoryIndexes[currentCategory - 1], true, true);
-        }
+        scrollToCategory(currentCategory - 1);
     });
 }
 if (nextSourceBtn) {
     nextSourceBtn.addEventListener("click", () => {
-        if (categoryIndexes.length > 1) {
-            virtualList.scrollToIndex(categoryIndexes[currentCategory + 1], true, true);
-        }
+        scrollToCategory(currentCategory + 1);
     });
 }
 
@@ -2683,6 +2743,7 @@ const switchCountry = async (newCountry) => {
     await fetchCountryData(newCountry, localStorage.getItem("region"));
     const newHeights = computeChannelHeights(zappr.channels);
     virtualList.setItems(zappr.channels, newHeights);
+    if (fastChannelsPresent) sourceHeaderOnScroll();
     await loadEPGForCountry(newCountry);
 };
 

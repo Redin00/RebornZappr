@@ -140,13 +140,20 @@ def parse_lcn_value(raw: Optional[str]) -> Optional[Union[int, float]]:
     return None
 
 
-def load_curated_lcns() -> Tuple[Dict[Tuple[str, str], Union[int, float]], Dict[Tuple[str, str], str]]:
+def load_curated_lcns() -> Tuple[
+    Dict[Tuple[str, str], Union[int, float]],
+    Dict[Tuple[str, str], str],
+    Dict[str, Set[int]],
+    Dict[str, Set[str]],
+]:
     """
     Collect real LCN numbers and EPG hints from curated local Zappr lists
     (e.g. channels/it/dtt/national.json, channels/uk/freeview/national.json).
     """
     lcn_by_norm: Dict[Tuple[str, str], Union[int, float]] = {}
     epg_by_norm: Dict[Tuple[str, str], str] = {}
+    used_lcns_by_cc: Dict[str, Set[int]] = defaultdict(set)
+    curated_norms_by_cc: Dict[str, Set[str]] = defaultdict(set)
 
     curated_paths = [
         ("it", os.path.join(PROJECT_ROOT, "channels", "it", "dtt", "national.json")),
@@ -166,15 +173,17 @@ def load_curated_lcns() -> Tuple[Dict[Tuple[str, str], Union[int, float]], Dict[
                 norm = normalize_name(name)
                 if not norm:
                     continue
-                if isinstance(lcn, (int, float)) and lcn < 1000:
+                curated_norms_by_cc[cc].add(norm)
+                if isinstance(lcn, (int, float)) and 0 < lcn < 1000:
                     lcn_by_norm.setdefault((cc, norm), lcn)
+                    used_lcns_by_cc[cc].add(int(lcn))
                 epg = ch.get("epg")
                 if isinstance(epg, dict) and epg.get("id"):
                     epg_by_norm.setdefault((cc, norm), epg["id"])
         except Exception:
             pass
 
-    return lcn_by_norm, epg_by_norm
+    return lcn_by_norm, epg_by_norm, used_lcns_by_cc, curated_norms_by_cc
 
 
 def detect_stream_type(url: str) -> str:
@@ -670,31 +679,89 @@ def fetch_and_extract_country_epg(
 
 def sort_and_assign_lcns(channels_list: List[Dict[str, Any]]) -> Tuple[int, int]:
     """
-    Sort a country's channels by real LCN ascending (channels with real LCN first,
-    then remaining channels alphabetically) and assign clean final LCNs.
+    Sort a country's regular channels by national LCN (<1000) ascending followed by
+    unnumbered regular channels alphabetically starting right after the max national LCN.
+    FAST sections (Samsung TV Plus, Pluto TV, Plex) are ordered in clean separate bands
+    (4001+, 5001+, 6001+) so they never inflate regular channel LCNs above 1000.
     Returns (real_lcn_count, total_count).
     """
-    with_real = [ch for ch in channels_list if ch.get("_real_lcn") is not None]
-    without_real = [ch for ch in channels_list if ch.get("_real_lcn") is None]
+    regular_ch: List[Dict[str, Any]] = []
+    samsung_ch: List[Dict[str, Any]] = []
+    pluto_ch: List[Dict[str, Any]] = []
+    plex_ch: List[Dict[str, Any]] = []
 
-    with_real.sort(key=lambda ch: (float(ch["_real_lcn"]), ch["name"].casefold()))
-    without_real.sort(key=lambda ch: ch["name"].casefold())
+    for ch in channels_list:
+        prov = detect_fast_provider(ch.get("url", ""), ch.get("logo", ""), ch.get("subtitle", ""))
+        if prov == "samsung":
+            samsung_ch.append(ch)
+        elif prov == "pluto":
+            pluto_ch.append(ch)
+        elif prov == "plex":
+            plex_ch.append(ch)
+        else:
+            regular_ch.append(ch)
 
-    max_real = max((float(ch["_real_lcn"]) for ch in with_real), default=0.0)
-    next_seq = max(1000, int(max_real) + 1) if with_real else 1
+    # 1. Regular terrestrial / IPTV channels
+    reg_real = [ch for ch in regular_ch if ch.get("_real_lcn") is not None and 0 < float(ch["_real_lcn"]) < 1000]
+    reg_seq = [ch for ch in regular_ch if ch not in reg_real]
+
+    reg_real.sort(key=lambda ch: (float(ch["_real_lcn"]), 0 if ch.get("_lcn_curated") else 1, ch["name"].casefold()))
+    reg_seq.sort(key=lambda ch: ch["name"].casefold())
+
+    max_reg_real = max((float(ch["_real_lcn"]) for ch in reg_real), default=0.0)
+    next_reg_lcn = (int(max_reg_real) + 1) if reg_real else 1
 
     ordered: List[Dict[str, Any]] = []
-    for ch in with_real:
+    for ch in reg_real:
         ch["lcn"] = ch.pop("_real_lcn")
+        ch.pop("_lcn_curated", None)
         ordered.append(ch)
-    for ch in without_real:
+    for ch in reg_seq:
         ch.pop("_real_lcn", None)
-        ch["lcn"] = next_seq
-        next_seq += 1
+        ch.pop("_lcn_curated", None)
+        ch["lcn"] = next_reg_lcn
+        next_reg_lcn += 1
+        ordered.append(ch)
+
+    # 2. Samsung TV Plus (4001+ official Samsung channel numbers where available)
+    sam_real = [ch for ch in samsung_ch if ch.get("_real_lcn") is not None and float(ch["_real_lcn"]) >= 4000]
+    sam_seq = [ch for ch in samsung_ch if ch not in sam_real]
+    sam_real.sort(key=lambda ch: (float(ch["_real_lcn"]), ch["name"].casefold()))
+    sam_seq.sort(key=lambda ch: ch["name"].casefold())
+    next_sam_lcn = max(4001, next_reg_lcn, int(max((float(ch["_real_lcn"]) for ch in sam_real), default=4000)) + 1)
+    for ch in sam_real:
+        ch["lcn"] = ch.pop("_real_lcn")
+        ch.pop("_lcn_curated", None)
+        ordered.append(ch)
+    for ch in sam_seq:
+        ch.pop("_real_lcn", None)
+        ch.pop("_lcn_curated", None)
+        ch["lcn"] = next_sam_lcn
+        next_sam_lcn += 1
+        ordered.append(ch)
+
+    # 3. Pluto TV (5001+ clean band, sorted by Pluto LCN hint then name)
+    pluto_ch.sort(key=lambda ch: (ch.get("_real_lcn") is None, float(ch.get("_real_lcn") or 0), ch["name"].casefold()))
+    next_plu_lcn = max(5001, next_sam_lcn)
+    for ch in pluto_ch:
+        ch.pop("_real_lcn", None)
+        ch.pop("_lcn_curated", None)
+        ch["lcn"] = next_plu_lcn
+        next_plu_lcn += 1
+        ordered.append(ch)
+
+    # 4. Plex (6001+ clean band, sorted alphabetically)
+    plex_ch.sort(key=lambda ch: ch["name"].casefold())
+    next_plex_lcn = max(6001, next_plu_lcn)
+    for ch in plex_ch:
+        ch.pop("_real_lcn", None)
+        ch.pop("_lcn_curated", None)
+        ch["lcn"] = next_plex_lcn
+        next_plex_lcn += 1
         ordered.append(ch)
 
     channels_list[:] = ordered
-    return len(with_real), len(ordered)
+    return len(reg_real) + len(sam_real), len(ordered)
 
 
 def main() -> None:
@@ -841,7 +908,7 @@ def main() -> None:
             guides_by_channel[(cid, fid)].append(g["site_id"])
             guides_by_channel[(cid, "")].append(g["site_id"])
 
-    curated_lcn_by_norm, curated_epg_by_norm = load_curated_lcns()
+    curated_lcn_by_norm, curated_epg_by_norm, curated_lcns_by_cc, curated_norms_by_cc = load_curated_lcns()
 
     # Group playable streams by (country_code, channel_id, feed_id)
     grouped: Dict[str, Dict[Tuple[str, str], List[Dict[str, Any]]]] = defaultdict(
@@ -923,6 +990,7 @@ def main() -> None:
     freetv_lcn_by_id: Dict[Tuple[str, str], Union[int, float]] = {}
     freetv_lcn_by_norm: Dict[Tuple[str, str], Union[int, float]] = {}
     freetv_id_by_norm: Dict[Tuple[str, str], str] = {}
+    freetv_per_category_ccs: Set[str] = set()
 
     if not args.no_freetv:
         try:
@@ -939,12 +1007,31 @@ def main() -> None:
                 countries_by_name,
             )
             print(f"  - Free-TV/IPTV parsed: {len(freetv_entries)} entries")
+            freetv_lcn_names: Dict[str, Dict[int, Set[str]]] = defaultdict(lambda: defaultdict(set))
+            for ftv in freetv_entries:
+                if ftv["lcn"] is not None and 1 <= int(ftv["lcn"]) <= 3:
+                    freetv_lcn_names[ftv["cc"].lower()][int(ftv["lcn"])].add(normalize_name(ftv["name"]))
+            freetv_per_category_ccs = {
+                cc_low
+                for cc_low, by_num in freetv_lcn_names.items()
+                if len(by_num[1]) >= 3 and len(by_num[2]) >= 3 and len(by_num[3]) >= 3
+            }
+
             for ftv in freetv_entries:
                 cc_low = ftv["cc"].lower()
                 norm_n = normalize_name(ftv["name"])
                 if ftv["tvg_id"]:
                     freetv_id_by_norm.setdefault((cc_low, norm_n), ftv["tvg_id"])
-                if ftv["lcn"] is not None:
+                if (
+                    ftv["lcn"] is not None
+                    and 0 < float(ftv["lcn"]) < 1000
+                    and cc_low not in freetv_per_category_ccs
+                    and not (
+                        cc_low in curated_lcns_by_cc
+                        and norm_n not in curated_norms_by_cc.get(cc_low, set())
+                        and int(ftv["lcn"]) in curated_lcns_by_cc[cc_low]
+                    )
+                ):
                     if ftv["tvg_id"]:
                         freetv_lcn_by_id.setdefault((cc_low, ftv["tvg_id"].lower()), ftv["lcn"])
                     if norm_n:
@@ -988,13 +1075,17 @@ def main() -> None:
             )
 
             norm_n = normalize_name(ch["name"])
-            real_lcn = (
-                curated_lcn_by_norm.get((cc_lower, norm_n))
-                or freetv_lcn_by_id.get((cc_lower, cid.lower()))
-                or freetv_lcn_by_norm.get((cc_lower, norm_n))
-            )
-            if real_lcn is not None:
-                entry["_real_lcn"] = real_lcn
+            curated_lcn = curated_lcn_by_norm.get((cc_lower, norm_n))
+            if curated_lcn is not None:
+                entry["_real_lcn"] = curated_lcn
+                entry["_lcn_curated"] = True
+            else:
+                real_lcn = (
+                    freetv_lcn_by_id.get((cc_lower, cid.lower()))
+                    or freetv_lcn_by_norm.get((cc_lower, norm_n))
+                )
+                if real_lcn is not None:
+                    entry["_real_lcn"] = real_lcn
 
             cands = []
             if fid:
@@ -1049,14 +1140,29 @@ def main() -> None:
         ftv_norm = normalize_name(ftv["name"])
         existing = next((c for c in ch_list if normalize_name(c["name"]) == ftv_norm), None)
 
+        ftv_valid_lcn = (
+            ftv["lcn"]
+            if (
+                ftv["lcn"] is not None
+                and 0 < float(ftv["lcn"]) < 1000
+                and cc_lower not in freetv_per_category_ccs
+                and not (
+                    cc_lower in curated_lcns_by_cc
+                    and ftv_norm not in curated_norms_by_cc.get(cc_lower, set())
+                    and int(ftv["lcn"]) in curated_lcns_by_cc[cc_lower]
+                )
+            )
+            else curated_lcn_by_norm.get((cc_lower, ftv_norm))
+        )
+
         if existing:
             if "fallback" not in existing and existing["url"] != ftv["url"] and ftv["type"] in ("hls", "dash", "direct"):
                 existing["fallback"] = {"type": ftv["type"], "url": ftv["url"]}
                 freetv_fallbacks += 1
             if not existing.get("logo") and ftv["logo"]:
                 existing["logo"] = ftv["logo"]
-            if existing.get("_real_lcn") is None and ftv["lcn"] is not None:
-                existing["_real_lcn"] = ftv["lcn"]
+            if existing.get("_real_lcn") is None and ftv_valid_lcn is not None:
+                existing["_real_lcn"] = ftv_valid_lcn
             if ftv["tvg_id"]:
                 existing.setdefault("_cands", []).append(ftv["tvg_id"])
         else:
@@ -1072,8 +1178,8 @@ def main() -> None:
                 new_entry["http"] = True
             if ftv["geoblocked"]:
                 new_entry["geoblocked"] = True
-            if ftv["lcn"] is not None:
-                new_entry["_real_lcn"] = ftv["lcn"]
+            if ftv_valid_lcn is not None:
+                new_entry["_real_lcn"] = ftv_valid_lcn
             cands = [ftv["tvg_id"]] if ftv["tvg_id"] else []
             if (cc_lower, ftv_norm) in curated_epg_by_norm:
                 cands.append(curated_epg_by_norm[(cc_lower, ftv_norm)])

@@ -100,8 +100,8 @@ export default class VirtualizedList {
     }
 
     handleScroll() {
-        if (this.onScroll) this.onScroll(this.container.scrollTop);
         this.render();
+        if (this.onScroll) this.onScroll(this.container.scrollTop);
     }
 
     render() {
