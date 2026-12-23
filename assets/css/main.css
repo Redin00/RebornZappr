@@ -433,13 +433,56 @@ body:not(.androidtv) .channel-program-end-time {
     flex-shrink: 0;
     z-index: 10;
 }
-#country-bar .country-bar-label {
+#country-bar .country-bar-label,
+#region-bar .country-bar-label {
     font-size: 0.8rem;
     font-weight: 700;
     color: #aaa;
     white-space: nowrap;
     flex-shrink: 0;
     line-height: 1.2;
+}
+#region-bar {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 0.45rem;
+    padding: 0.35rem 0.65rem;
+    background: #181818;
+    border-bottom: 2px solid #373737;
+    flex-shrink: 0;
+    z-index: 9;
+}
+#region-bar[hidden] {
+    display: none;
+}
+#region-quick-select {
+    flex: 1;
+    min-width: 0;
+    max-width: 100%;
+    background: #242424;
+    color: #fff;
+    border: 1px solid #3d3d3d;
+    border-radius: 0.375rem;
+    padding: 0.2rem 0.45rem;
+    font-size: 0.8rem;
+    line-height: 1.2;
+    font-family: inherit;
+    cursor: pointer;
+}
+#region-quick-select:focus {
+    outline: 1px solid #00B2FF;
+    border-color: #00B2FF;
+}
+#region-quick-select optgroup {
+    background: #181818;
+    color: #aaa;
+    font-weight: 700;
+}
+#region-quick-select option {
+    background: #242424;
+    color: #fff;
+    font-weight: 400;
 }
 #country-picker {
     position: static;

@@ -67,109 +67,118 @@
             "url": "https://stream.ejatv.com/memfs/dff807e1-b3b2-49f5-92d6-5b178be4eb6d.m3u8"
         },
         {
+            "lcn": 80,
+            "logo": "radioondasarda",
+            "name": "Radio OndaSarda",
+            "type": "hls",
+            "url": "https://604e46ac2bdee.streamlock.net:1936/radiosardegna/radiosardegna/playlist.m3u8"
+        },
+        {
             "lcn": 88,
             "logo": "teleregionelive",
             "name": "Teleregione Live",
             "type": "twitch",
             "url": "teleregione_sardegna",
-            "hbbtv": [{
-                "categorySeparator": "TV Corallo"
-            },
-            {
-                "sublcn": 1,
-                "logo": "bonaria",
-                "name": "Bonaria TV",
-                "type": "youtube",
-                "url": "Xofb6rsCnto"
-            },
-            {
-                "sublcn": 2,
-                "logo": "radiobonaria",
-                "name": "Radio Bonaria",
-                "type": "audio",
-                "url": "https://stream3.xdevel.com/audio1s975443-153/stream/icecast.audio"  
-            },
-            {
-                "sublcn": 3,
-                "logo": "teleradiomaristella",
-                "name": "Tele Radio Maristella",
-                "type": "hls",
-                "url": "https://load-balancer.azotosolutions.com/cdnedge10/smil:live10.smil/playlist.m3u8"
-            },
-            {
-                "sublcn": 5,
-                "logo": "teledehon.svg",
-                "name": "Tele Dehon",
-                "hd": true,
-                "type": "hls",
-                "url": "https://5f22d76e220e1.streamlock.net/rtmpteledehon/smil:rtmpteledehon.smil/playlist.m3u8",
-                "epg": {
-                    "source": "uvotv",
-                    "id": "Tele Dehon_it"
+            "hbbtv": [
+                {
+                    "categorySeparator": "TV Corallo"
+                },
+                {
+                    "sublcn": 1,
+                    "logo": "bonaria",
+                    "name": "Bonaria TV",
+                    "type": "youtube",
+                    "url": "Xofb6rsCnto"
+                },
+                {
+                    "sublcn": 2,
+                    "logo": "radiobonaria",
+                    "name": "Radio Bonaria",
+                    "type": "audio",
+                    "url": "https://stream3.xdevel.com/audio1s975443-153/stream/icecast.audio"
+                },
+                {
+                    "sublcn": 3,
+                    "logo": "teleradiomaristella",
+                    "name": "Tele Radio Maristella",
+                    "type": "hls",
+                    "url": "https://load-balancer.azotosolutions.com/cdnedge10/smil:live10.smil/playlist.m3u8"
+                },
+                {
+                    "sublcn": 5,
+                    "logo": "teledehon.svg",
+                    "name": "Tele Dehon",
+                    "hd": true,
+                    "type": "hls",
+                    "url": "https://5f22d76e220e1.streamlock.net/rtmpteledehon/smil:rtmpteledehon.smil/playlist.m3u8",
+                    "epg": {
+                        "source": "uvotv",
+                        "id": "Tele Dehon_it"
+                    }
+                },
+                {
+                    "sublcn": 6,
+                    "logo": "icarotv.svg",
+                    "name": "Icaro TV",
+                    "type": "hls",
+                    "url": "https://59d7d6f47d7fc.streamlock.net/icarotv/icarotv/playlist.m3u8"
+                },
+                {
+                    "sublcn": 7,
+                    "logo": "videonovara",
+                    "name": "Videonovara",
+                    "hd": true,
+                    "type": "hls",
+                    "url": "https://wb.top-ix.org/redirect/avtvlive/videonovara/streaming?type=m3u8"
+                },
+                {
+                    "sublcn": 8,
+                    "logo": "tvl.svg",
+                    "name": "TVL",
+                    "type": "hls",
+                    "url": "https://oj7lnw79lg82-hls-live.mariatvcdn.it/mariatvcdn/70564e1c6884c007c76f0c128d679eed.sdp/playlist.m3u8"
+                },
+                {
+                    "categorySeparator": "Altre TV e Radio"
+                },
+                {
+                    "sublcn": 9,
+                    "logo": "supersix",
+                    "name": "SuperSix",
+                    "type": "hls",
+                    "url": "https://5f22d76e220e1.streamlock.net/supersixnew/supersixnew/playlist.m3u8"
+                },
+                {
+                    "sublcn": 10,
+                    "logo": "radiokalaritana",
+                    "name": "Radio Kalaritana",
+                    "type": "audio",
+                    "url": "https://radio.kalaritanamedia.it/;stream.mp3"
+                },
+                {
+                    "sublcn": 11,
+                    "logo": "radionuorocentrale",
+                    "name": "Radio Nuoro Centrale",
+                    "type": "audio",
+                    "url": "https://stream6.xdevel.com/audio1s976970-1733/stream/icecast.audio"
+                },
+                {
+                    "sublcn": 12,
+                    "logo": "sportoutdoortv",
+                    "name": "SportOutdoor.tv",
+                    "hd": true,
+                    "type": "hls",
+                    "url": "https://5a1178b42cc03.streamlock.net/sportoutdoorstream/sportoutdoorstream/playlist.m3u8"
+                },
+                {
+                    "sublcn": 13,
+                    "logo": "sardegnalive.svg",
+                    "name": "Sardegna Live",
+                    "hd": true,
+                    "type": "iframe",
+                    "url": "https://livepush.io/embed/em3J2nBNarDKZhU"
                 }
-            },
-            {
-                "sublcn": 6,
-                "logo": "icarotv.svg",
-                "name": "Icaro TV",
-                "type": "hls",
-                "url": "https://59d7d6f47d7fc.streamlock.net/icarotv/icarotv/playlist.m3u8"
-            },
-            {
-                "sublcn": 7,
-                "logo": "videonovara",
-                "name": "Videonovara",
-                "hd": true,
-                "type": "hls",
-                "url": "https://wb.top-ix.org/redirect/avtvlive/videonovara/streaming?type=m3u8"
-            },
-            {
-                "sublcn": 8,
-                "logo": "tvl.svg",
-                "name": "TVL",
-                "type": "hls",
-                "url": "https://oj7lnw79lg82-hls-live.mariatvcdn.it/mariatvcdn/70564e1c6884c007c76f0c128d679eed.sdp/playlist.m3u8"
-            },
-            {
-                "categorySeparator": "Altre TV e Radio"            
-            },
-            {
-                "sublcn": 9,
-                "logo": "supersix",
-                "name": "SuperSix",
-                "type": "hls",
-                "url": "https://5f22d76e220e1.streamlock.net/supersixnew/supersixnew/playlist.m3u8"
-            },
-            {
-                "sublcn": 10,
-                "logo": "radiokalaritana",
-                "name": "Radio Kalaritana",
-                "type": "audio",
-                "url": "https://radio.kalaritanamedia.it/;stream.mp3"  
-            },
-            {
-                "sublcn": 11,
-                "logo": "radionuorocentrale",
-                "name": "Radio Nuoro Centrale",
-                "type": "audio",
-                "url": "https://stream6.xdevel.com/audio1s976970-1733/stream/icecast.audio"  
-            },
-            {
-                "sublcn": 12,
-                "logo": "sportoutdoortv",
-                "name": "SportOutdoor.tv",
-                "hd": true,
-                "type": "hls",
-                "url": "https://5a1178b42cc03.streamlock.net/sportoutdoorstream/sportoutdoorstream/playlist.m3u8"
-            },
-            {
-                "sublcn": 13,
-                "logo": "sardegnalive.svg",
-                "name": "Sardegna Live",
-                "hd": true,
-                "type": "iframe",
-                "url": "https://livepush.io/embed/em3J2nBNarDKZhU"  
-            }]
+            ]
         },
         {
             "lcn": 99,

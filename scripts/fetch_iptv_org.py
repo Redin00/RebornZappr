@@ -19,7 +19,7 @@ Options:
     --timeout SECS          Timeout for stream verification in seconds (default: 4.0)
     --workers N             Thread pool size (default: 24)
     --no-epg                Skip EPG extraction
-    --epg-hours HOURS       Future EPG window in hours (default: 24)
+    --epg-hours HOURS       Future EPG window in hours (default: 72)
     --no-freetv             Skip merging Free-TV/IPTV playlist & LCNs
     --include-nsfw          Include NSFW channels (marked with adult: true)
     --exclude-geoblocked    Exclude streams labeled Geo-blocked
@@ -50,9 +50,11 @@ if SCRIPT_DIR not in sys.path:
     sys.path.insert(0, SCRIPT_DIR)
 
 from epg_utils import (
+    IT_EPG_ALIASES,
     USER_AGENT,
     build_epg_lookup,
     discover_epg_sources,
+    epg_name_variants,
     fetch_bytes,
     match_channel_to_epg_id,
     normalize_name,
@@ -196,6 +198,20 @@ def detect_stream_type(url: str) -> str:
     if clean_url.endswith((".mp3", ".aac", ".ogg", ".opus", ".flac")):
         return "audio"
     return "hls"
+
+
+_DEDUPE_QUALITY_SUFFIX_RE = re.compile(
+    r"\s+(?:fhd|hd|sd|uhd|4k|hq|hevc|h\.?265|2160p|1080p|1080i|720p|576p|480p|360p)\s*$",
+    re.IGNORECASE,
+)
+
+
+def canonical_channel_key(name: str) -> str:
+    """Return normalized channel name stripped of trailing quality/codec tags for deduplication."""
+    if not name:
+        return ""
+    cleaned = _DEDUPE_QUALITY_SUFFIX_RE.sub("", name.strip())
+    return normalize_name(cleaned) or normalize_name(name)
 
 
 def parse_quality_rank(quality: Optional[str]) -> int:
@@ -375,6 +391,7 @@ def build_channel_entry(
         entry["geoblocked"] = True
     if channel.get("is_nsfw"):
         entry["adult"] = True
+    entry["_is_main_feed"] = bool(feed_info.get("is_main")) if feed_info else False
 
     for alt in ranked_streams[1:]:
         if alt["url"] != url:
@@ -621,8 +638,13 @@ def fetch_and_extract_country_epg(
     target_norms: Set[str] = set()
     for idx, ch in enumerate(channels_list):
         norm_n = normalize_name(ch["name"])
-        if norm_n:
-            target_norms.add(norm_n)
+        for var in epg_name_variants(ch["name"]):
+            target_norms.add(var)
+        if cc_lower == "it" and norm_n in IT_EPG_ALIASES:
+            for alias in IT_EPG_ALIASES[norm_n]:
+                norm_a = normalize_name(alias)
+                if norm_a:
+                    target_norms.add(norm_a)
         for cand in (candidate_ids_by_idx[idx] if idx < len(candidate_ids_by_idx) else []):
             if cand:
                 low = cand.lower()
@@ -635,8 +657,12 @@ def fetch_and_extract_country_epg(
     channel_epg_ids: Dict[int, str] = {}
 
     for url in urls:
-        # Skip heavy epgshare01 fallback if primary XMLTV sources already matched channels
-        if "epgshare01.online" in url and len(channel_epg_ids) > 0:
+        # Skip heavy epgshare01 fallback only when primary XMLTV sources already achieved solid coverage
+        if (
+            "epgshare01.online" in url
+            and cc_lower != "it"
+            and len(channel_epg_ids) >= max(1, int(len(channels_list) * 0.5))
+        ):
             continue
         try:
             url_hash = hashlib.md5(url.encode("utf-8")).hexdigest()[:10]
@@ -653,6 +679,7 @@ def fetch_and_extract_country_epg(
                 target_norms=target_norms,
                 min_unix_ms=min_unix_ms,
                 max_unix_ms=max_unix_ms,
+                max_progs_per_channel=48,
             )
             for cid, names in ch_names.items():
                 if cid not in merged_names:
@@ -667,7 +694,10 @@ def fetch_and_extract_country_epg(
                     if idx in channel_epg_ids:
                         continue
                     cands = candidate_ids_by_idx[idx] if idx < len(candidate_ids_by_idx) else []
-                    epg_id = match_channel_to_epg_id(ch["name"], cands, by_exact, by_base, by_norm)
+                    extra_aliases = IT_EPG_ALIASES.get(normalize_name(ch["name"])) if cc_lower == "it" else None
+                    epg_id = match_channel_to_epg_id(
+                        ch["name"], cands, by_exact, by_base, by_norm, extra_aliases=extra_aliases
+                    )
                     if epg_id and epg_id in merged_progs:
                         channel_epg_ids[idx] = epg_id
                         matched_epg[epg_id] = merged_progs[epg_id]
@@ -675,6 +705,79 @@ def fetch_and_extract_country_epg(
             continue
 
     return cc_lower, matched_epg, channel_epg_ids
+
+
+def dedupe_bucket(channels_list: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+    """
+    Collapse duplicate channels within a single provider bucket (e.g. multiple HD/SD or
+    regional feeds sharing the same canonical name). Keeps the highest-ranked entry as
+    primary and merges fallback URL, logo, LCN, and EPG candidates from duplicates.
+    """
+    groups: Dict[str, List[Dict[str, Any]]] = defaultdict(list)
+    for ch in channels_list:
+        key = canonical_channel_key(ch.get("name", "")) or ch.get("name", "").casefold()
+        groups[key].append(ch)
+
+    def entry_rank(ch: Dict[str, Any]) -> Tuple[int, ...]:
+        return (
+            1 if ch.get("_lcn_curated") else 0,
+            1 if ch.get("_is_main_feed") else 0,
+            1 if (ch.get("url") or "").startswith("https://") else 0,
+            1 if not ch.get("geoblocked") else 0,
+            1 if not ch.get("feed") else 0,
+            1 if ch.get("uhd") else 0,
+            1 if ch.get("hd") else 0,
+            1 if ch.get("logo") else 0,
+            1 if ch.get("_cands") else 0,
+        )
+
+    deduped: List[Dict[str, Any]] = []
+    for items in groups.values():
+        if len(items) == 1:
+            winner = items[0]
+            winner.pop("_is_main_feed", None)
+            deduped.append(winner)
+            continue
+
+        ranked = sorted(items, key=entry_rank, reverse=True)
+        winner = ranked[0]
+        seen_cands: Set[str] = set()
+        merged_cands: List[str] = []
+        for c in winner.get("_cands") or []:
+            if c and c not in seen_cands:
+                seen_cands.add(c)
+                merged_cands.append(c)
+
+        winner_url = winner.get("url")
+        for loser in ranked[1:]:
+            l_url = loser.get("url")
+            l_type = loser.get("type")
+            if (
+                "fallback" not in winner
+                and l_url
+                and l_url != winner_url
+                and l_type in ("hls", "dash", "direct")
+            ):
+                winner["fallback"] = {"type": l_type, "url": l_url}
+            if not winner.get("logo") and loser.get("logo"):
+                winner["logo"] = loser["logo"]
+                if loser.get("logoRatio") is not None and winner.get("logoRatio") is None:
+                    winner["logoRatio"] = loser["logoRatio"]
+            if winner.get("_real_lcn") is None and loser.get("_real_lcn") is not None:
+                winner["_real_lcn"] = loser["_real_lcn"]
+                if loser.get("_lcn_curated"):
+                    winner["_lcn_curated"] = True
+            for c in loser.get("_cands") or []:
+                if c and c not in seen_cands:
+                    seen_cands.add(c)
+                    merged_cands.append(c)
+
+        if merged_cands:
+            winner["_cands"] = merged_cands
+        winner.pop("_is_main_feed", None)
+        deduped.append(winner)
+
+    return deduped
 
 
 def sort_and_assign_lcns(channels_list: List[Dict[str, Any]]) -> Tuple[int, int]:
@@ -700,6 +803,11 @@ def sort_and_assign_lcns(channels_list: List[Dict[str, Any]]) -> Tuple[int, int]
             plex_ch.append(ch)
         else:
             regular_ch.append(ch)
+
+    regular_ch = dedupe_bucket(regular_ch)
+    samsung_ch = dedupe_bucket(samsung_ch)
+    pluto_ch = dedupe_bucket(pluto_ch)
+    plex_ch = dedupe_bucket(plex_ch)
 
     # 1. Regular terrestrial / IPTV channels
     reg_real = [ch for ch in regular_ch if ch.get("_real_lcn") is not None and 0 < float(ch["_real_lcn"]) < 1000]
@@ -812,8 +920,8 @@ def main() -> None:
     parser.add_argument(
         "--epg-hours",
         type=int,
-        default=24,
-        help="Future EPG window in hours (default: 24)",
+        default=72,
+        help="Future EPG window in hours (default: 72)",
     )
     parser.add_argument(
         "--no-freetv",

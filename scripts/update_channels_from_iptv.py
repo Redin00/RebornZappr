@@ -42,7 +42,9 @@ if SCRIPT_DIR not in sys.path:
     sys.path.insert(0, SCRIPT_DIR)
 
 from epg_utils import (
+    IT_EPG_ALIASES,
     build_epg_lookup,
+    epg_name_variants,
     fetch_bytes,
     match_channel_to_epg_id,
     normalize_name,
@@ -52,6 +54,8 @@ from epg_utils import (
 DEFAULT_EPG_URLS = [
     "https://iptv-epg.org/files/epg-it.xml.gz",
     "https://epgshare01.online/epgshare01/epg_ripper_IT1.xml.gz",
+    "https://i.mjh.nz/SamsungTVPlus/it.xml.gz",
+    "https://i.mjh.nz/PlutoTV/it.xml.gz",
 ]
 DEFAULT_EPG_OUT = os.path.join(PROJECT_ROOT, "channels", "epg", "it-dtt.json")
 
@@ -417,7 +421,7 @@ def main():
     parser.add_argument("--epg-only", action="store_true", help="Only extract EPG to --epg-out without updating streams")
     parser.add_argument("--epg-url", action="append", help="XMLTV EPG URL(s) to extract (defaults to M3U x-tvg-url or IT XMLTV sources)")
     parser.add_argument("--epg-out", default=DEFAULT_EPG_OUT, help=f"Output EPG JSON path (default: {DEFAULT_EPG_OUT})")
-    parser.add_argument("--epg-hours", type=int, default=24, help="Future EPG window in hours (default: 24)")
+    parser.add_argument("--epg-hours", type=int, default=168, help="Future EPG window in hours (default: 168 / 7 days)")
     parser.add_argument("--verbose", action="store_true", help="Print detailed logs")
 
     args = parser.parse_args()
@@ -583,8 +587,16 @@ def main():
             for ch in json_channels
             if isinstance(ch.get("epg"), dict) and ch["epg"].get("id")
         }
-        target_norms = {normalize_name(ch.get("name", "")) for ch in json_channels if ch.get("name")}
-        print(f"\nExtracting EPG from {len(epg_urls)} XMLTV source(s)...")
+        target_norms: Set[str] = set()
+        for ch in json_channels:
+            ch_name = ch.get("name", "")
+            if not ch_name:
+                continue
+            target_norms |= epg_name_variants(ch_name)
+            norm_key = normalize_name(ch_name)
+            for alias in IT_EPG_ALIASES.get(norm_key, []):
+                target_norms.add(normalize_name(alias))
+        print(f"\nExtracting EPG from {len(epg_urls)} XMLTV source(s) (window: -2h..+{args.epg_hours}h)...")
         for epg_url in epg_urls:
             try:
                 raw_bytes = fetch_bytes(epg_url, timeout=25.0)
@@ -611,7 +623,10 @@ def main():
                 ch_name = ch.get("name", "")
                 existing_epg = ch.get("epg") if isinstance(ch.get("epg"), dict) else None
                 cands = [existing_epg["id"]] if existing_epg and existing_epg.get("id") else []
-                matched_xmltv_id = match_channel_to_epg_id(ch_name, cands, by_exact, by_base, by_norm)
+                aliases = IT_EPG_ALIASES.get(normalize_name(ch_name))
+                matched_xmltv_id = match_channel_to_epg_id(
+                    ch_name, cands, by_exact, by_base, by_norm, extra_aliases=aliases
+                )
                 if not matched_xmltv_id or matched_xmltv_id not in merged_progs:
                     continue
 
@@ -648,7 +663,7 @@ def main():
         print(f"  - Channels with EPG:    {epg_written}")
     print("=" * 50)
 
-    if not args.dry_run and not args.epg_only and (updated_count > 0 or added_count > 0 or lcn_sorted):
+    if not args.dry_run and (updated_count > 0 or added_count > 0 or lcn_sorted):
         if not args.no_backup:
             ts = datetime.now().strftime("%Y%m%d_%H%M%S")
             backup_path = f"{target_path}.bak.{ts}"

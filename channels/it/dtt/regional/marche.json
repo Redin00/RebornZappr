@@ -31,15 +31,17 @@
                 "type": "hls",
                 "url": "https://live20.bozztv.com/akamaissh101/ssh101/tvcm1/playlist.m3u8"
             },
-            "hbbtv": [{
-                "sublcn": 1,
-                "logo": "tvcentromarchenewstg",
-                "name": "Ultima edizione TG",
-                "hd": true,
-                "ondemand": true,
-                "type": "direct",
-                "url": "https://www.tvcentromarche.it/wp-content/uploads/HBBTV/ULTIMAEDIZIONE/ULTIMAEDIZIONE.mp4"
-            }]
+            "hbbtv": [
+                {
+                    "sublcn": 1,
+                    "logo": "tvcentromarchenewstg",
+                    "name": "Ultima edizione TG",
+                    "hd": true,
+                    "ondemand": true,
+                    "type": "direct",
+                    "url": "https://www.tvcentromarche.it/wp-content/uploads/HBBTV/ULTIMAEDIZIONE/ULTIMAEDIZIONE.mp4"
+                }
+            ]
         },
         {
             "lcn": 11,
@@ -62,64 +64,66 @@
                 "source": "ètv",
                 "id": "Palinsesto_Marche"
             },
-            "hbbtv": [{
-                "sublcn": 1,
-                "logo": "ètvrete7.svg",
-                "name": "èTV Rete 7",
-                "type": "hls",
-                "url": "https://live.ipstream.it/etv/etv.stream/playlist.m3u8",
-                "epg": {
-                    "source": "uvotv",
-                    "id": "eTV Rete 7.tvprofil_it"
+            "hbbtv": [
+                {
+                    "sublcn": 1,
+                    "logo": "ètvrete7.svg",
+                    "name": "èTV Rete 7",
+                    "type": "hls",
+                    "url": "https://live.ipstream.it/etv/etv.stream/playlist.m3u8",
+                    "epg": {
+                        "source": "uvotv",
+                        "id": "eTV Rete 7.tvprofil_it"
+                    }
+                },
+                {
+                    "sublcn": 2,
+                    "logo": "telecolor.svg",
+                    "name": "Telecolor",
+                    "hd": true,
+                    "type": "hls",
+                    "url": "https://1aadf145546f475282c5b4e658c0ac4b.msvdn.net/live/324149/hlbAWtl/playlist.m3u8",
+                    "epg": {
+                        "source": "uvotv",
+                        "id": "TELECOLOR.tvprofil_it"
+                    }
+                },
+                {
+                    "sublcn": 3,
+                    "logo": "tv33.svg",
+                    "name": "TV33 Bolzano",
+                    "type": "hls",
+                    "url": "https://64b16f23efbee.streamlock.net/tv33bz/tv33bz/playlist.m3u8",
+                    "epg": {
+                        "source": "tv33",
+                        "id": "alto-adige"
+                    }
+                },
+                {
+                    "sublcn": 4,
+                    "logo": "laziotv.svg",
+                    "name": "Lazio TV",
+                    "hd": true,
+                    "type": "hls",
+                    "url": "https://streaming.softwarecreation.it/LazioTv/LazioTv/playlist.m3u8",
+                    "epg": {
+                        "source": "softwarecreation",
+                        "id": "LazioTv"
+                    }
+                },
+                {
+                    "sublcn": 5,
+                    "logo": "goldtv.svg",
+                    "name": "Gold TV",
+                    "hd": true,
+                    "type": "hls",
+                    "url": "https://streaming.softwarecreation.it/GoldTv/GoldTv/playlist.m3u8",
+                    "epg": {
+                        "source": "softwarecreation",
+                        "id": "GoldTv"
+                    }
                 }
-            },
-            {
-                "sublcn": 2,
-                "logo": "telecolor.svg",
-                "name": "Telecolor",
-                "hd": true,
-                "type": "hls",
-                "url": "https://1aadf145546f475282c5b4e658c0ac4b.msvdn.net/live/324149/hlbAWtl/playlist.m3u8",
-                "epg": {
-                    "source": "uvotv",
-                    "id": "TELECOLOR.tvprofil_it"
-                }
-            },
-            {
-                "sublcn": 3,
-                "logo": "tv33.svg",
-                "name": "TV33 Bolzano",
-                "type": "hls",
-                "url": "https://64b16f23efbee.streamlock.net/tv33bz/tv33bz/playlist.m3u8",
-                "epg": {
-                    "source": "tv33",
-                    "id": "alto-adige"
-                }
-            },
-            {
-                "sublcn": 4,
-                "logo": "laziotv.svg",
-                "name": "Lazio TV",
-                "hd": true,
-                "type": "hls",
-                "url": "https://streaming.softwarecreation.it/LazioTv/LazioTv/playlist.m3u8",
-                "epg": {
-                    "source": "softwarecreation",
-                    "id": "LazioTv"
-                }
-            },
-            {
-                "sublcn": 5,
-                "logo": "goldtv.svg",
-                "name": "Gold TV",
-                "hd": true,
-                "type": "hls",
-                "url": "https://streaming.softwarecreation.it/GoldTv/GoldTv/playlist.m3u8",
-                "epg": {
-                    "source": "softwarecreation",
-                    "id": "GoldTv"
-                }
-            }]
+            ]
         },
         {
             "lcn": 13,
@@ -150,20 +154,22 @@
             "subtitle": "(Canale 16 Marche)",
             "type": "hls",
             "url": "https://5c389faa13be3.streamlock.net:9553/8006/8006/playlist.m3u8",
-            "hbbtv": [{
-                "sublcn": 1,
-                "logo": "radiolinean1",
-                "name": "Radio Linea n°1 TV",
-                "type": "hls",
-                "url": "https://64b16f23efbee.streamlock.net/radiolineatv/radiolineatv/playlist.m3u8"
-            },
-            {
-                "sublcn": 2,
-                "logo": "studio7tv",
-                "name": "Studio 7 TV",
-                "type": "hls",
-                "url": "https://stream9.xdevel.com/video0s976596-1371/stream/playlist.m3u8"
-            }]
+            "hbbtv": [
+                {
+                    "sublcn": 1,
+                    "logo": "radiolinean1",
+                    "name": "Radio Linea n°1 TV",
+                    "type": "hls",
+                    "url": "https://64b16f23efbee.streamlock.net/radiolineatv/radiolineatv/playlist.m3u8"
+                },
+                {
+                    "sublcn": 2,
+                    "logo": "studio7tv",
+                    "name": "Studio 7 TV",
+                    "type": "hls",
+                    "url": "https://stream9.xdevel.com/video0s976596-1371/stream/playlist.m3u8"
+                }
+            ]
         },
         {
             "lcn": 17,
@@ -207,82 +213,84 @@
             "name": "Radio Linea n°1 TV",
             "type": "hls",
             "url": "https://64b16f23efbee.streamlock.net/radiolineatv/radiolineatv/playlist.m3u8",
-            "hbbtv": [{
-                "sublcn": 1,
-                "logo": "radioskyline",
-                "name": "Radio Skyline TV",
-                "type": "hls",
-                "url": "https://64b16f23efbee.streamlock.net/skylinetv/skylinetv/playlist.m3u8"
-            },
-            {
-                "categorySeparator": "Webradio"
-            },
-            {
-                "sublcn": 2,
-                "logo": "radiolinealove",
-                "name": "Radio Linea Love",
-                "type": "audio",
-                "url": "https://rblive.it:8120/radio.mp3"  
-            },
-            {
-                "sublcn": 3,
-                "logo": "radiolineaitalia",
-                "name": "Radio Linea Italia",
-                "type": "audio",
-                "url": "https://rblive.it:8110/radio.mp3"  
-            },
-            {
-                "sublcn": 4,
-                "logo": "radiolineadrive",
-                "name": "Radio Linea Drive",
-                "type": "audio",
-                "url": "https://rblive.it:8100/radio.mp3"  
-            },
-            {
-                "sublcn": 5,
-                "logo": "radiolineasportenergy",
-                "name": "Radio Linea Sport Energy",
-                "type": "audio",
-                "url": "https://rblive.it:8130/radio.mp3"  
-            },
-            {
-                "sublcn": 6,
-                "logo": "radiolinearock",
-                "name": "Radio Linea Rock",
-                "type": "audio",
-                "url": "https://rblive.it:8140/radio.mp3"  
-            },
-            {
-                "categorySeparator": "70 80 90"
-            },
-            {
-                "sublcn": 7,
-                "logo": "radio708090",
-                "name": "Radio 70 80 90",
-                "type": "audio",
-                "url": "https://rblive.it:8170/radio.mp3"
-            },
-            {
-                "sublcn": 8,
-                "logo": "radio708090italia",
-                "name": "Radio 70 80 90 Italia",
-                "type": "audio",
-                "url": "https://rblive.it:8070/radio.mp3"
-            },
-            {
-                "sublcn": 9,
-                "logo": "radio708090dance",
-                "name": "Radio 70 80 90 Dance",
-                "type": "audio",
-                "url": "https://rblive.it:8060/radio.mp3"
-            },
-            {
-                "sublcn": 10,
-                "logo": "radio708090rock",
-                "name": "Radio 70 80 90 Rock",
-                "type": "audio",
-                "url": "https://rblive.it:8090/radio.mp3"
-            }]
+            "hbbtv": [
+                {
+                    "sublcn": 1,
+                    "logo": "radioskyline",
+                    "name": "Radio Skyline TV",
+                    "type": "hls",
+                    "url": "https://64b16f23efbee.streamlock.net/skylinetv/skylinetv/playlist.m3u8"
+                },
+                {
+                    "categorySeparator": "Webradio"
+                },
+                {
+                    "sublcn": 2,
+                    "logo": "radiolinealove",
+                    "name": "Radio Linea Love",
+                    "type": "audio",
+                    "url": "https://rblive.it:8120/radio.mp3"
+                },
+                {
+                    "sublcn": 3,
+                    "logo": "radiolineaitalia",
+                    "name": "Radio Linea Italia",
+                    "type": "audio",
+                    "url": "https://rblive.it:8110/radio.mp3"
+                },
+                {
+                    "sublcn": 4,
+                    "logo": "radiolineadrive",
+                    "name": "Radio Linea Drive",
+                    "type": "audio",
+                    "url": "https://rblive.it:8100/radio.mp3"
+                },
+                {
+                    "sublcn": 5,
+                    "logo": "radiolineasportenergy",
+                    "name": "Radio Linea Sport Energy",
+                    "type": "audio",
+                    "url": "https://rblive.it:8130/radio.mp3"
+                },
+                {
+                    "sublcn": 6,
+                    "logo": "radiolinearock",
+                    "name": "Radio Linea Rock",
+                    "type": "audio",
+                    "url": "https://rblive.it:8140/radio.mp3"
+                },
+                {
+                    "categorySeparator": "70 80 90"
+                },
+                {
+                    "sublcn": 7,
+                    "logo": "radio708090",
+                    "name": "Radio 70 80 90",
+                    "type": "audio",
+                    "url": "https://rblive.it:8170/radio.mp3"
+                },
+                {
+                    "sublcn": 8,
+                    "logo": "radio708090italia",
+                    "name": "Radio 70 80 90 Italia",
+                    "type": "audio",
+                    "url": "https://rblive.it:8070/radio.mp3"
+                },
+                {
+                    "sublcn": 9,
+                    "logo": "radio708090dance",
+                    "name": "Radio 70 80 90 Dance",
+                    "type": "audio",
+                    "url": "https://rblive.it:8060/radio.mp3"
+                },
+                {
+                    "sublcn": 10,
+                    "logo": "radio708090rock",
+                    "name": "Radio 70 80 90 Rock",
+                    "type": "audio",
+                    "url": "https://rblive.it:8090/radio.mp3"
+                }
+            ]
         },
         {
             "lcn": 78,
@@ -290,13 +298,31 @@
             "name": "Studio 7 TV",
             "type": "hls",
             "url": "https://stream9.xdevel.com/video0s976596-1371/stream/playlist.m3u8",
-            "hbbtv": [{
-                "sublcn": 1,
-                "logo": "radiostudio7",
-                "name": "Radio Studio 7",
-                "type": "audio",
-                "url": "https://stream5.xdevel.com/audio0s976596-1365/stream/icecast.audio"
-            }]
+            "hbbtv": [
+                {
+                    "sublcn": 1,
+                    "logo": "radiostudio7",
+                    "name": "Radio Studio 7",
+                    "type": "audio",
+                    "url": "https://stream5.xdevel.com/audio0s976596-1365/stream/icecast.audio"
+                }
+            ]
+        },
+        {
+            "lcn": 79,
+            "logo": "studiopiù",
+            "name": "StudioPiù TV",
+            "type": "hls",
+            "url": "https://5a1178b42cc03.streamlock.net/studiopiutv/studiopiutv/playlist.m3u8",
+            "hbbtv": [
+                {
+                    "sublcn": 1,
+                    "logo": "607080radio",
+                    "name": "60 70 80 TV",
+                    "type": "hls",
+                    "url": "https://5a1178b42cc03.streamlock.net/607080stream/607080stream/playlist.m3u8"
+                }
+            ]
         },
         {
             "lcn": 80,
@@ -322,13 +348,15 @@
             "name": "EmmeTV",
             "type": "hls",
             "url": "https://live20.bozztv.com/akamaissh101/ssh101/emmetv89/playlist.m3u8",
-            "hbbtv": [{
-                "sublcn": 2,
-                "logo": "radionuova",
-                "name": "Radio Nuova",
-                "type": "audio",
-                "url": "https://ice09.fluidstream.net/fluid0903.mp3"
-            }]
+            "hbbtv": [
+                {
+                    "sublcn": 2,
+                    "logo": "radionuova",
+                    "name": "Radio Nuova",
+                    "type": "audio",
+                    "url": "https://ice09.fluidstream.net/fluid0903.mp3"
+                }
+            ]
         },
         {
             "lcn": 96,
@@ -336,68 +364,77 @@
             "name": "Radio Skyline TV",
             "type": "hls",
             "url": "https://64b16f23efbee.streamlock.net/skylinetv/skylinetv/playlist.m3u8",
-            "hbbtv": [{
-                "sublcn": 1,
-                "logo": "radiolinean1",
-                "name": "Radio Linea n°1 TV",
-                "type": "hls",
-                "url": "https://64b16f23efbee.streamlock.net/radiolineatv/radiolineatv/playlist.m3u8"
-            },
-            {
-                "categorySeparator": "Webradio"  
-            },
-            {
-                "sublcn": 2,
-                "logo": "radioskylinesoul",
-                "name": "Radio Skyline Soul",
-                "type": "audio",
-                "url": "https://rblive.it:8040/radio.mp3"
-            },
-            {
-                "sublcn": 3,
-                "logo": "radioskylinejazz",
-                "name": "Radio Skyline Jazz",
-                "type": "audio",
-                "url": "https://rblive.it:8030/radio.mp3"
-            },
-            {
-                "sublcn": 4,
-                "logo": "radioskylinegroove",
-                "name": "Radio Skyline Groove",
-                "type": "audio",
-                "url": "https://rblive.it:8050/radio.mp3"
-            },
-            {
-                "categorySeparator": "70 80 90"
-            },
-            {
-                "sublcn": 5,
-                "logo": "radio708090",
-                "name": "Radio 70 80 90",
-                "type": "audio",
-                "url": "https://rblive.it:8170/radio.mp3"
-            },
-            {
-                "sublcn": 6,
-                "logo": "radio708090italia",
-                "name": "Radio 70 80 90 Italia",
-                "type": "audio",
-                "url": "https://rblive.it:8070/radio.mp3"
-            },
-            {
-                "sublcn": 7,
-                "logo": "radio708090dance",
-                "name": "Radio 70 80 90 Dance",
-                "type": "audio",
-                "url": "https://rblive.it:8060/radio.mp3"
-            },
-            {
-                "sublcn": 8,
-                "logo": "radio708090rock",
-                "name": "Radio 70 80 90 Rock",
-                "type": "audio",
-                "url": "https://rblive.it:8090/radio.mp3"
-            }]
+            "hbbtv": [
+                {
+                    "sublcn": 1,
+                    "logo": "radiolinean1",
+                    "name": "Radio Linea n°1 TV",
+                    "type": "hls",
+                    "url": "https://64b16f23efbee.streamlock.net/radiolineatv/radiolineatv/playlist.m3u8"
+                },
+                {
+                    "categorySeparator": "Webradio"
+                },
+                {
+                    "sublcn": 2,
+                    "logo": "radioskylinesoul",
+                    "name": "Radio Skyline Soul",
+                    "type": "audio",
+                    "url": "https://rblive.it:8040/radio.mp3"
+                },
+                {
+                    "sublcn": 3,
+                    "logo": "radioskylinejazz",
+                    "name": "Radio Skyline Jazz",
+                    "type": "audio",
+                    "url": "https://rblive.it:8030/radio.mp3"
+                },
+                {
+                    "sublcn": 4,
+                    "logo": "radioskylinegroove",
+                    "name": "Radio Skyline Groove",
+                    "type": "audio",
+                    "url": "https://rblive.it:8050/radio.mp3"
+                },
+                {
+                    "categorySeparator": "70 80 90"
+                },
+                {
+                    "sublcn": 5,
+                    "logo": "radio708090",
+                    "name": "Radio 70 80 90",
+                    "type": "audio",
+                    "url": "https://rblive.it:8170/radio.mp3"
+                },
+                {
+                    "sublcn": 6,
+                    "logo": "radio708090italia",
+                    "name": "Radio 70 80 90 Italia",
+                    "type": "audio",
+                    "url": "https://rblive.it:8070/radio.mp3"
+                },
+                {
+                    "sublcn": 7,
+                    "logo": "radio708090dance",
+                    "name": "Radio 70 80 90 Dance",
+                    "type": "audio",
+                    "url": "https://rblive.it:8060/radio.mp3"
+                },
+                {
+                    "sublcn": 8,
+                    "logo": "radio708090rock",
+                    "name": "Radio 70 80 90 Rock",
+                    "type": "audio",
+                    "url": "https://rblive.it:8090/radio.mp3"
+                }
+            ]
+        },
+        {
+            "lcn": 98,
+            "logo": "aranciatelevision",
+            "name": "Arancia Television",
+            "type": "hls",
+            "url": "https://stream3.xdevel.com/video0s975447-164/stream/playlist.m3u8"
         },
         {
             "lcn": 99,

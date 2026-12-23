@@ -38,94 +38,103 @@
                 "source": "digitalbitrate",
                 "id": "tlu/TLU_CH21_1004"
             },
-            "hbbtv": [{
-                "sublcn": 1,
-                "logo": "lovemusic",
-                "name": "Love Music",
-                "type": "hls",
-                "url": "https://d4k.it/hls/master.m3u8"
-            },
-            {
-                "categorySeparator": "Altre Radio"
-            },
-            {
-                "sublcn": 2,
-                "logo": "radiogoldcanale1",
-                "name": "Radio Gold Canale 1",
-                "type": "hls",
-                "url": "https://cdn117-it.azotosolutions.com:8443/cdnedge5/live5/playlist.m3u8"
-            },
-            {
-                "categorySeparator": "Altre TV"  
-            },
-            {
-                "sublcn": 3,
-                "logo": "telecupole.svg",
-                "name": "Telecupole Liguria",
-                "type": "hls",
-                "url": "https://d4k.it/hls/live3/live.m3u8"
-            },
-            {
-                "sublcn": 4,
-                "logo": "telenuovo.svg",
-                "name": "Telenuovo",
-                "type": "hls",
-                "url": "https://liveac901.b-cdn.net/channel02.smil/playlist.m3u8",
-                "fallback": {
-                    "type": "iframe",
-                    "url": "https://ac106mp-cdn.streamcloud.it/embed/live/a408fac6-e5d3-4e70-844d-0410d03264cf"
+            "hbbtv": [
+                {
+                    "sublcn": 1,
+                    "logo": "lovemusic",
+                    "name": "Love Music",
+                    "type": "hls",
+                    "url": "https://d4k.it/hls/master.m3u8"
                 },
-                "epg": {
-                    "source": "blue",
-                    "id": "2057"
+                {
+                    "categorySeparator": "Altre Radio"
+                },
+                {
+                    "sublcn": 2,
+                    "logo": "radiogoldcanale1",
+                    "name": "Radio Gold Canale 1",
+                    "type": "hls",
+                    "url": "https://cdn117-it.azotosolutions.com:8443/cdnedge5/live5/playlist.m3u8"
+                },
+                {
+                    "categorySeparator": "Altre TV"
+                },
+                {
+                    "sublcn": 3,
+                    "logo": "telecupole.svg",
+                    "name": "Telecupole Liguria",
+                    "type": "hls",
+                    "url": "https://d4k.it/hls/live3/live.m3u8"
+                },
+                {
+                    "sublcn": 4,
+                    "logo": "telenuovo.svg",
+                    "name": "Telenuovo",
+                    "type": "hls",
+                    "url": "https://liveac901.b-cdn.net/channel02.smil/playlist.m3u8",
+                    "fallback": {
+                        "type": "iframe",
+                        "url": "https://ac106mp-cdn.streamcloud.it/embed/live/a408fac6-e5d3-4e70-844d-0410d03264cf"
+                    },
+                    "epg": {
+                        "source": "blue",
+                        "id": "2057"
+                    }
+                },
+                {
+                    "sublcn": 5,
+                    "logo": "lactv.svg",
+                    "name": "LaC",
+                    "type": "hls",
+                    "url": "https://f5842579ff984c1c98d63b8d789673eb.msvdn.net/live/S47282891/JWjL3xqPf4bX/playlist.m3u8",
+                    "epg": {
+                        "source": "lacplay",
+                        "id": "lac-tv"
+                    }
+                },
+                {
+                    "sublcn": 6,
+                    "logo": "rttr",
+                    "name": "RTTR",
+                    "hd": true,
+                    "type": "hls",
+                    "url": "https://rttr.fluid.stream/RTTRlive/livestream/playlist.m3u8",
+                    "epg": {
+                        "source": "uvotv",
+                        "id": "RTTR_it"
+                    }
+                },
+                {
+                    "sublcn": 7,
+                    "logo": "telemolise",
+                    "name": "Telemolise",
+                    "type": "hls",
+                    "url": "https://654be07bf207c.streamlock.net/Telemolise4K/Telemolise4K/playlist.m3u8",
+                    "epg": {
+                        "source": "uvotv",
+                        "id": "Telemolise.tvprofil_it"
+                    }
+                },
+                {
+                    "sublcn": 8,
+                    "logo": "teleuniverso",
+                    "name": "Teleuniverso",
+                    "hd": true,
+                    "type": "hls",
+                    "url": "https://stream.ets-sistemi.it:19360/teleuniverso/teleuniverso.m3u8",
+                    "epg": {
+                        "source": "digitalbitrate",
+                        "id": "tro/TRO_CH27_6803"
+                    }
                 }
-            },
-            {
-                "sublcn": 5,
-                "logo": "lactv.svg",
-                "name": "LaC",
-                "type": "hls",
-                "url": "https://f5842579ff984c1c98d63b8d789673eb.msvdn.net/live/S47282891/JWjL3xqPf4bX/playlist.m3u8",
-                "epg": {
-                    "source": "lacplay",
-                    "id": "lac-tv"
-                }
-            },
-            {
-                "sublcn": 6,
-                "logo": "rttr",
-                "name": "RTTR",
-                "hd": true,
-                "type": "hls",
-                "url": "https://rttr.fluid.stream/RTTRlive/livestream/playlist.m3u8",
-                "epg": {
-                    "source": "uvotv",
-                    "id": "RTTR_it"
-                }
-            },
-            {
-                "sublcn": 7,
-                "logo": "telemolise",
-                "name": "Telemolise",
-                "type": "hls",
-                "url": "https://654be07bf207c.streamlock.net/Telemolise4K/Telemolise4K/playlist.m3u8",
-                "epg": {
-                    "source": "uvotv",
-                    "id": "Telemolise.tvprofil_it"
-                }
-            },
-            {
-                "sublcn": 8,
-                "logo": "teleuniverso",
-                "name": "Teleuniverso",
-                "hd": true,
-                "type": "hls",
-                "url": "https://stream.ets-sistemi.it:19360/teleuniverso/teleuniverso.m3u8",
-                "epg": {
-                    "source": "digitalbitrate",
-                    "id": "tro/TRO_CH27_6803"
-                }
-            }]
+            ]
+        },
+        {
+            "lcn": 13,
+            "logo": "rete7.svg",
+            "name": "Rete 7",
+            "type": "hls",
+            "url": "https://stream.ets-sistemi.it:2020/hls/rete7-live/rete7-live.m3u8"
         },
         {
             "lcn": 14,
@@ -138,14 +147,16 @@
                 "source": "uvotv",
                 "id": "Primantenna_it"
             },
-            "hbbtv": [{
-                "sublcn": 1,
-                "logo": "motoritv",
-                "name": "Motori TV",
-                "subtitle": "(24h Market)",
-                "type": "hls",
-                "url": "https://5f22d76e220e1.streamlock.net/servizio01/servizio01/playlist.m3u8"
-            }]
+            "hbbtv": [
+                {
+                    "sublcn": 1,
+                    "logo": "motoritv",
+                    "name": "Motori TV",
+                    "subtitle": "(24h Market)",
+                    "type": "hls",
+                    "url": "https://5f22d76e220e1.streamlock.net/servizio01/servizio01/playlist.m3u8"
+                }
+            ]
         },
         {
             "lcn": 15,
@@ -176,27 +187,29 @@
             "hd": true,
             "type": "hls",
             "url": "https://wb.top-ix.org/redirect/avtvlive/videonovara/streaming?type=m3u8",
-            "hbbtv": [{
-                "sublcn": 1,
-                "logo": "teleritmo",
-                "name": "Teleritmo",
-                "type": "hls",
-                "url": "https://wb.top-ix.org/redirect/avtvlive/teleritmo/streaming?type=m3u8"
-            },
-            {
-                "sublcn": 2,
-                "logo": "telebiella",
-                "name": "Telebiella",
-                "type": "hls",
-                "url": "https://wb.top-ix.org/redirect/avtvlive/telebiella/streaming?type=m3u8"
-            },
-            {
-                "sublcn": 3,
-                "logo": "teletutto",
-                "name": "Teletutto",
-                "type": "hls",
-                "url": "https://3177cee185284d2990021eccc8b06ae6.msvdn.net/live/S55287570/tq6PELOcQoAf/playlist.m3u8"
-            }]
+            "hbbtv": [
+                {
+                    "sublcn": 1,
+                    "logo": "teleritmo",
+                    "name": "Teleritmo",
+                    "type": "hls",
+                    "url": "https://wb.top-ix.org/redirect/avtvlive/teleritmo/streaming?type=m3u8"
+                },
+                {
+                    "sublcn": 2,
+                    "logo": "telebiella",
+                    "name": "Telebiella",
+                    "type": "hls",
+                    "url": "https://wb.top-ix.org/redirect/avtvlive/telebiella/streaming?type=m3u8"
+                },
+                {
+                    "sublcn": 3,
+                    "logo": "teletutto",
+                    "name": "Teletutto",
+                    "type": "hls",
+                    "url": "https://3177cee185284d2990021eccc8b06ae6.msvdn.net/live/S55287570/tq6PELOcQoAf/playlist.m3u8"
+                }
+            ]
         },
         {
             "lcn": 73,
@@ -278,6 +291,13 @@
             "url": "https://5f22d76e220e1.streamlock.net/rbetv/rbetv/playlist.m3u8"
         },
         {
+            "lcn": 88,
+            "logo": "valpadanatv",
+            "name": "Valpadana TV",
+            "type": "hls",
+            "url": "https://5db313b643fd8.streamlock.net/valpadanatv/valpadanatv/playlist.m3u8"
+        },
+        {
             "lcn": 95,
             "logo": "tvyesitalia",
             "name": "TV Yes",
@@ -300,6 +320,13 @@
             "url": "https://streamsrv2.nets-sr.com:19360/4youtv/4youtv.m3u8"
         },
         {
+            "lcn": 99,
+            "logo": "telestella",
+            "name": "Telestella",
+            "type": "hls",
+            "url": "https://5db313b643fd8.streamlock.net/telestella/telestella/playlist.m3u8"
+        },
+        {
             "lcn": 114,
             "logo": "teleradiopace4",
             "name": "TeleRadioPace 4",
@@ -307,11 +334,60 @@
             "url": "https://j78dpr7nyq5r-hls-live.mariatvcdn.it/teleradiopace4/13d74f2cfe921bfbc262697203d47d8f.sdp/playlist.m3u8"
         },
         {
+            "lcn": 117,
+            "logo": "italiacable",
+            "name": "ItaliaCable",
+            "type": "hls",
+            "url": "https://5f22d76e220e1.streamlock.net/italiacable/italiacable/playlist.m3u8"
+        },
+        {
+            "lcn": 178,
+            "logo": "rannews",
+            "name": "RAN News",
+            "type": "hls",
+            "url": "https://load-balancer.azotosolutions.com/cdnedge34/ranwes/playlist.m3u8"
+        },
+        {
+            "lcn": 179,
+            "logo": "rangerm",
+            "name": "RAN Germ",
+            "type": "hls",
+            "url": "https://load-balancer.azotosolutions.com/cdnedge34/rangerm/playlist.m3u8"
+        },
+        {
+            "lcn": 180,
+            "logo": "ranslo",
+            "name": "RAN Slo",
+            "type": "hls",
+            "url": "https://load-balancer.azotosolutions.com/cdnedge34/ranslo/playlist.m3u8"
+        },
+        {
+            "lcn": 181,
+            "logo": "ranfriul",
+            "name": "RAN Friul",
+            "type": "hls",
+            "url": "https://load-balancer.azotosolutions.com/cdnedge34/ranfriul/playlist.m3u8"
+        },
+        {
+            "lcn": 182,
+            "logo": "trylime",
+            "name": "Try Lime",
+            "type": "hls",
+            "url": "https://load-balancer.azotosolutions.com/cdnedge34/trylaim/playlist.m3u8"
+        },
+        {
             "lcn": 351,
             "logo": "70-80",
             "name": "70-80.it",
             "type": "hls",
             "url": "https://585b674743bbb.streamlock.net/9050/9050/playlist.m3u8"
+        },
+        {
+            "lcn": 354,
+            "logo": "ranstereo",
+            "name": "RAN Stereo",
+            "type": "hls",
+            "url": "https://load-balancer.azotosolutions.com/cdnedge34/ranstereo/playlist.m3u8"
         }
     ]
 }

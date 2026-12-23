@@ -52,31 +52,6 @@
             }
         },
         {
-            "lcn": 103,
-            "logo": "rai3.svg",
-            "name": "Rai 3",
-            "hd": true,
-            "type": "hls",
-            "url": "https://mediapolis.rai.it/relinker/relinkerServlet.htm?cont=308709&output=7&forceUserAgent=rainet/4.0.5",
-            "epg": {
-                "source": "raiplay",
-                "id": "rai-3"
-            },
-            "manualRestart": {
-                "source": "rai",
-                "id": "rai-3"
-            },
-            "fallback": {
-                "type": "iframe",
-                "url": "https://www.rai.it/dl/RaiParlamento/diretta.html?videoURL=https://mediapolis.rai.it/relinker/relinkerServlet.htm&cont=308709&autoplay=true&muted=false",
-                "cssfix": "raiparlamento-embed"
-            },
-            "geoblock": {
-                "type": "hls",
-                "url": "https://lb.adriatelekom.com/Rai3/index.m3u8"
-            }
-        },
-        {
             "lcn": 4,
             "logo": "rete4.svg",
             "name": "Rete 4",
@@ -1269,6 +1244,31 @@
             "geoblock": true
         },
         {
+            "lcn": 103,
+            "logo": "rai3.svg",
+            "name": "Rai 3",
+            "hd": true,
+            "type": "hls",
+            "url": "https://mediapolis.rai.it/relinker/relinkerServlet.htm?cont=308709&output=7&forceUserAgent=rainet/4.0.5",
+            "epg": {
+                "source": "raiplay",
+                "id": "rai-3"
+            },
+            "manualRestart": {
+                "source": "rai",
+                "id": "rai-3"
+            },
+            "fallback": {
+                "type": "iframe",
+                "url": "https://www.rai.it/dl/RaiParlamento/diretta.html?videoURL=https://mediapolis.rai.it/relinker/relinkerServlet.htm&cont=308709&autoplay=true&muted=false",
+                "cssfix": "raiparlamento-embed"
+            },
+            "geoblock": {
+                "type": "hls",
+                "url": "https://lb.adriatelekom.com/Rai3/index.m3u8"
+            }
+        },
+        {
             "lcn": 121,
             "logo": "italia121",
             "name": "Italia 121",
@@ -2077,6 +2077,13 @@
             "url": "https://5f22d76e220e1.streamlock.net/canale3/canale3/playlist.m3u8"
         },
         {
+            "lcn": 232,
+            "logo": "matchmusic",
+            "name": "Match Music",
+            "type": "hls",
+            "url": "https://5a1178b42cc03.streamlock.net/MATCHMUSIC/MATCHMUSIC/playlist.m3u8"
+        },
+        {
             "lcn": 233,
             "logo": "rtlcaliente.svg",
             "name": "RTL 102.5 Caliente",
@@ -2635,7 +2642,11 @@
             "name": "Il Sole 24 Ore TV",
             "hd": true,
             "type": "hls",
-            "url": "https://760869f771b04ca8a1e4daa89dd6da3e.msvdn.net/live/S88650405/33lZG4owunfW/playlist.m3u8"
+            "url": "https://760869f771b04ca8a1e4daa89dd6da3e.msvdn.net/live/S88650405/33lZG4owunfW/playlist.m3u8",
+            "epg": {
+                "source": "epgshare",
+                "id": "IT3300001G3"
+            }
         },
         {
             "lcn": 247,
@@ -2643,7 +2654,11 @@
             "name": "BeJoy.Kids",
             "hd": true,
             "type": "hls",
-            "url": "https://64b16f23efbee.streamlock.net/bejoy/bejoy/playlist.m3u8"
+            "url": "https://64b16f23efbee.streamlock.net/bejoy/bejoy/playlist.m3u8",
+            "epg": {
+                "source": "epgshare",
+                "id": "IT2600014Z6"
+            }
         },
         {
             "lcn": 248,
@@ -3028,6 +3043,14 @@
                 "source": "sky",
                 "id": "10616"
             }
+        },
+        {
+            "lcn": 259,
+            "logo": "bike",
+            "name": "Bike Channel",
+            "hd": true,
+            "type": "hls",
+            "url": "https://018e1901ad234f04ae16388eda6778e5.msvdn.net/live/S94763187/reFXDHQfBndw/playlist.m3u8"
         },
         {
             "lcn": 260,
@@ -3421,6 +3444,14 @@
             }
         },
         {
+            "lcn": 455,
+            "logo": "nokeptv",
+            "name": "NoKepTV",
+            "hd": true,
+            "type": "hls",
+            "url": "https://streamer2.premio.link/nokep_hd/index.m3u8"
+        },
+        {
             "lcn": 510,
             "logo": "automoto.svg",
             "name": "Automoto",
@@ -3735,7 +3766,11 @@
             "name": "RTL 102.5 Best",
             "hd": true,
             "type": "hls",
-            "url": "https://dd782ed59e2a4e86aabf6fc508674b59.msvdn.net/live/S76960628/OEPHRUIctA0M/playlist.m3u8"
+            "url": "https://dd782ed59e2a4e86aabf6fc508674b59.msvdn.net/live/S76960628/OEPHRUIctA0M/playlist.m3u8",
+            "epg": {
+                "source": "epgshare",
+                "id": "IT3000012PW"
+            }
         },
         {
             "lcn": 741,
@@ -3751,7 +3786,11 @@
             "name": "RTL 102.5 Disco",
             "hd": true,
             "type": "hls",
-            "url": "https://dd782ed59e2a4e86aabf6fc508674b59.msvdn.net/live/S51100361/0Fb4R3k82b5Z/playlist.m3u8"
+            "url": "https://dd782ed59e2a4e86aabf6fc508674b59.msvdn.net/live/S51100361/0Fb4R3k82b5Z/playlist.m3u8",
+            "epg": {
+                "source": "epgshare",
+                "id": "IT3000014RV"
+            }
         },
         {
             "lcn": 743,
@@ -3759,7 +3798,11 @@
             "name": "RTL 102.5 Caliente",
             "hd": true,
             "type": "hls",
-            "url": "https://dd782ed59e2a4e86aabf6fc508674b59.msvdn.net/live/S8448465/zTYa1Z5Op9ue/playlist.m3u8"
+            "url": "https://dd782ed59e2a4e86aabf6fc508674b59.msvdn.net/live/S8448465/zTYa1Z5Op9ue/playlist.m3u8",
+            "epg": {
+                "source": "epgshare",
+                "id": "IT30000132N"
+            }
         },
         {
             "lcn": 744,
@@ -3775,7 +3818,11 @@
             "name": "Radio Italia",
             "radio": true,
             "type": "hls",
-            "url": "https://radioitaliasmi.akamaized.net/hls/live/2093120/RISMI/master.m3u8"
+            "url": "https://radioitaliasmi.akamaized.net/hls/live/2093120/RISMI/master.m3u8",
+            "epg": {
+                "source": "epgshare",
+                "id": "RadioItaliaTV.it"
+            }
         },
         {
             "lcn": 771,
@@ -4060,7 +4107,11 @@
             "name": "Caccia e Pesca",
             "hbbtvapp": true,
             "type": "popup",
-            "url": "https://app.cacciaepesca.tv/hbbtv-cp/"
+            "url": "https://app.cacciaepesca.tv/hbbtv-cp/",
+            "epg": {
+                "source": "epgshare",
+                "id": "CACCIAePesca.it"
+            }
         }
     ]
 }

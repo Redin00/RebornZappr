@@ -1,0 +1,88 @@
+name: Update Channels & EPG
+
+on:
+  schedule:
+    # Run daily at 04:00 UTC
+    - cron: "0 4 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: update-epg
+  cancel-in-progress: false
+
+jobs:
+  refresh-epg:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Refresh Italian DTT EPG
+        run: python3 scripts/update_channels_from_iptv.py --epg-only --no-backup
+
+      - name: Refresh iptv-org, FAST channels, and global EPG
+        run: python3 scripts/fetch_iptv_org.py
+
+      - name: Validate outputs and Cloudflare Pages limits
+        run: |
+          python3 - <<'EOF'
+          import glob, json, os, sys
+
+          MAX_BYTES = 25 * 1024 * 1024
+
+          for required in (
+              "channels/iptv/countries.json",
+              "channels/epg/it-dtt.json",
+              "channels/epg/it-fast.json",
+              "channels/epg/it.json",
+          ):
+              if not os.path.isfile(required) or os.path.getsize(required) == 0:
+                  sys.exit(f"Missing or empty output: {required}")
+
+          countries = json.load(open("channels/iptv/countries.json", encoding="utf-8"))
+          if len(countries) < 100:
+              sys.exit(f"Unexpectedly low country count: {len(countries)}")
+
+          it_dtt = json.load(open("channels/epg/it-dtt.json", encoding="utf-8"))
+          it_dtt_count = sum(len(v) for v in it_dtt.values() if isinstance(v, dict))
+          if it_dtt_count < 30:
+              sys.exit(f"Unexpectedly low IT DTT EPG count: {it_dtt_count}")
+
+          oversized = [
+              (f, os.path.getsize(f))
+              for f in glob.glob("channels/epg/*.json") + glob.glob("channels/iptv/*.json")
+              if os.path.getsize(f) >= MAX_BYTES
+          ]
+          if oversized:
+              details = ", ".join(f"{f} ({sz / (1024 * 1024):.2f} MiB)" for f, sz in oversized)
+              sys.exit(f"Files exceed Cloudflare Pages 25 MiB limit: {details}")
+
+          print(f"OK: {len(countries)} countries, {it_dtt_count} IT DTT EPG IDs, all files < 25 MiB")
+          EOF
+
+      - name: Commit and push updated data
+        env:
+          BRANCH: ${{ github.ref_name }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          git add -A channels/epg channels/iptv channels/fast channels/it/dtt/national.json
+          if git diff --cached --quiet; then
+            echo "No channel or EPG changes to commit."
+            exit 0
+          fi
+
+          git commit -m "chore(epg): daily refresh of channels and EPG"
+          git pull --rebase origin "$BRANCH"
+          git push origin "HEAD:$BRANCH"

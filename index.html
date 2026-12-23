@@ -164,7 +164,7 @@
                 pointer-events: none !important;
                 user-select: none !important;
             }
-            .channel.hbbtv-app, [data-translation-id="language"], #language, [data-translation-id="country"], #country, #country-bar {
+            .channel.hbbtv-app, [data-translation-id="language"], #language, [data-translation-id="country"], #country, #country-bar, #region-bar {
                 display: none;
             }
             #settings {
@@ -271,6 +271,10 @@
                         </div>
                     </div>
                     <span id="country-channel-count"></span>
+                </div>
+                <div id="region-bar" hidden>
+                    <label for="region-quick-select" class="country-bar-label" data-translation-id="region"></label>
+                    <select id="region-quick-select"></select>
                 </div>
                 <div id="channels" class="menu" tabindex="-1">
                     <div id="urgent-alerts" class="header active" data-translation-id="urgentWelcome">Benvenuto su RebornZappr, il posto in cui puoi vedere i canali TV nel miglior modo possibile!</div>

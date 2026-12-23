@@ -29,6 +29,10 @@ MJH_FAST_EPG_REGIONS: Dict[str, Tuple[str, ...]] = {
 }
 
 _NORM_RE = re.compile(r"[^a-z0-9]")
+_COUNTRY_PREFIX_RE = re.compile(r"^[a-z]{2}\s*[-:|/]\s*", re.IGNORECASE)
+_QUALITY_SUFFIX_RE = re.compile(r"\s+(?:fhd|hd|sd|uhd|4k|hq|hevc|h\.?265)\b(?:\s+\d{1,4})?\s*$", re.IGNORECASE)
+_TRAILING_NUM_RE = re.compile(r"\s+\d{3,4}\s*$")
+_PARENS_TAG_RE = re.compile(r"\s*\((?:hd|sd|fhd|uhd|4k|it|ita|italy|uk|us|fr|de|es|tv)\)\s*", re.IGNORECASE)
 
 
 def normalize_name(name: str) -> str:
@@ -36,6 +40,51 @@ def normalize_name(name: str) -> str:
     if not name:
         return ""
     return _NORM_RE.sub("", name.lower())
+
+
+def epg_name_variants(name: str) -> Set[str]:
+    """
+    Generate normalized variants of a channel/display name for resilient XMLTV matching
+    (strips country prefixes like 'IT - ', quality suffixes like ' HD', trailing LCNs like ' 418',
+    and ' - subtitle' suffixes like 'HGTV - Home & Garden').
+    """
+    variants: Set[str] = set()
+    if not name:
+        return variants
+
+    raw_norm = normalize_name(name)
+    if raw_norm:
+        variants.add(raw_norm)
+
+    cleaned = _COUNTRY_PREFIX_RE.sub("", name.strip())
+    cleaned = _PARENS_TAG_RE.sub(" ", cleaned).strip()
+    c_norm = normalize_name(cleaned)
+    if c_norm:
+        variants.add(c_norm)
+
+    no_qual = _TRAILING_NUM_RE.sub("", _QUALITY_SUFFIX_RE.sub("", cleaned)).strip()
+    nq_norm = normalize_name(no_qual)
+    if nq_norm:
+        variants.add(nq_norm)
+
+    # Repeat once in case both number and quality tag were present (e.g. 'HGTV HD  418')
+    no_qual2 = _QUALITY_SUFFIX_RE.sub("", _TRAILING_NUM_RE.sub("", no_qual)).strip()
+    nq2_norm = normalize_name(no_qual2)
+    if nq2_norm:
+        variants.add(nq2_norm)
+
+    # Strip trailing 'TV' / 'Channel' ONLY for longer names (> 4 chars after stripping)
+    if len(no_qual2) > 4:
+        no_sub = re.split(r"\s+[-–—]\s+", no_qual2, maxsplit=1)[0].strip()
+        ns_norm = normalize_name(no_sub)
+        if ns_norm and len(ns_norm) >= 2:
+            variants.add(ns_norm)
+            ns_no_tv = re.sub(r"\s+tv$", "", no_sub, flags=re.IGNORECASE).strip()
+            ntv_norm = normalize_name(ns_no_tv)
+            if ntv_norm and len(ntv_norm) >= 4:
+                variants.add(ntv_norm)
+
+    return variants
 
 
 def parse_xmltv_timestamp(ts_str: str) -> Optional[Tuple[int, str]]:
@@ -175,6 +224,7 @@ def parse_xmltv_for_targets(
     min_unix_ms: int,
     max_unix_ms: int,
     max_desc_len: int = 120,
+    max_progs_per_channel: int = 0,
 ) -> Tuple[Dict[str, List[str]], Dict[str, List[Dict[str, Any]]]]:
     """
     Stream-parse an XMLTV (.xml or .xml.gz) file, tracking <channel> names and
@@ -193,9 +243,10 @@ def parse_xmltv_for_targets(
         base = low.split("@", 1)[0]
         if low in target_ids_lower or base in target_ids_lower:
             return True
-        if normalize_name(base.split(".", 1)[0]) in target_norms:
+        id_prefix = base.rsplit(".", 1)[0] if "." in base else base
+        if epg_name_variants(id_prefix) & target_norms:
             return True
-        return any(normalize_name(n) in target_norms for n in names)
+        return any(epg_name_variants(n) & target_norms for n in names)
 
     for _event, elem in ET.iterparse(stream, events=("end",)):
         tag = elem.tag
@@ -254,10 +305,35 @@ def parse_xmltv_for_targets(
     if isinstance(stream, gzip.GzipFile):
         stream.close()
 
-    for plist in programmes_by_id.values():
+    for cid, plist in list(programmes_by_id.items()):
         plist.sort(key=lambda p: p["startTime"]["unix"])
+        if max_progs_per_channel > 0 and len(plist) > max_progs_per_channel:
+            programmes_by_id[cid] = plist[:max_progs_per_channel]
 
     return channel_names, programmes_by_id
+
+
+IT_EPG_ALIASES: Dict[str, List[str]] = {
+    "20mediaset": ["20", "mediaset20"],
+    "twentyseven": ["27twentyseven", "mediaset27twentyseven"],
+    "hgtvhomegarden": ["hgtv"],
+    "discoveryturbo": ["motortrend"],
+    "radio105tv": ["radio105"],
+    "r101tv": ["r101tv", "r101"],
+    "virginradio": ["virginradio", "virginradiotv"],
+    "radiofreccia": ["radiofreccia"],
+    "supertennis": ["supertennis", "supertennishd"],
+    "sportitalia": ["sportitalia", "sportitaliahd"],
+    "la7cinema": ["la7d", "la7cinema"],
+    "cine34": ["cine34", "mediasetcine34"],
+    "focus": ["focus", "mediasetfocus"],
+    "topcrime": ["topcrime", "mediasettopcrime"],
+    "iris": ["iris", "mediasetiris"],
+    "la5": ["la5", "mediasetla5"],
+    "rainews24": ["rainews24", "rainews"],
+    "raisport": ["raisport", "raisporthd", "raisportplus"],
+    "radioitaliatv": ["radioitaliatv", "radioitalia"],
+}
 
 
 def build_epg_lookup(
@@ -274,12 +350,13 @@ def build_epg_lookup(
     by_base_id: Dict[str, str] = {}
     by_norm_name: Dict[str, str] = {}
 
+    # Pass 1: exact IDs, base IDs, and exact normalized display names
     for cid in programmes_by_id.keys():
         low = cid.lower()
         by_exact_id.setdefault(low, cid)
         base = low.split("@", 1)[0]
         by_base_id.setdefault(base, cid)
-        id_prefix = base.split(".", 1)[0]
+        id_prefix = base.rsplit(".", 1)[0] if "." in base else base
         if id_prefix:
             by_norm_name.setdefault(normalize_name(id_prefix), cid)
 
@@ -287,6 +364,16 @@ def build_epg_lookup(
             norm_dn = normalize_name(dn)
             if norm_dn:
                 by_norm_name.setdefault(norm_dn, cid)
+
+    # Pass 2: cleaned variants (country prefixes, quality suffixes, trailing numbers)
+    for cid in programmes_by_id.keys():
+        base = cid.lower().split("@", 1)[0]
+        id_prefix = base.rsplit(".", 1)[0] if "." in base else base
+        for var in epg_name_variants(id_prefix):
+            by_norm_name.setdefault(var, cid)
+        for dn in channel_names.get(cid, []):
+            for var in epg_name_variants(dn):
+                by_norm_name.setdefault(var, cid)
 
     return by_exact_id, by_base_id, by_norm_name
 
@@ -297,8 +384,9 @@ def match_channel_to_epg_id(
     by_exact_id: Dict[str, str],
     by_base_id: Dict[str, str],
     by_norm_name: Dict[str, str],
+    extra_aliases: Optional[Iterable[str]] = None,
 ) -> Optional[str]:
-    """Find best matching XMLTV ID for a channel given candidate IDs and display name."""
+    """Find best matching XMLTV ID for a channel given candidate IDs, name variants, and aliases."""
     for cand in candidate_ids:
         if not cand:
             continue
@@ -314,4 +402,14 @@ def match_channel_to_epg_id(
     norm_n = normalize_name(channel_name)
     if norm_n and norm_n in by_norm_name:
         return by_norm_name[norm_n]
+
+    for var in epg_name_variants(channel_name):
+        if var in by_norm_name:
+            return by_norm_name[var]
+
+    if extra_aliases:
+        for alias in extra_aliases:
+            norm_a = normalize_name(alias)
+            if norm_a and norm_a in by_norm_name:
+                return by_norm_name[norm_a]
     return None

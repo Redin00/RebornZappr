@@ -186,13 +186,44 @@ renderCountryPickerList();
 
 const populateRegionDropdown = (countryCode) => {
     const regionEl = document.querySelector("#region");
-    const regionLabel = document.querySelector(`[data-translation-id="region"]`);
-    if (!regionEl || regionEl.tagName !== "SELECT") return;
+    const regionQuickEl = document.querySelector("#region-quick-select");
+    const regionBar = document.querySelector("#region-bar");
+    const regionLabel = document.querySelector(`#settings [data-translation-id="region"]`);
 
     const countryMeta = countries[countryCode] || {};
     const regions = countryMeta.regions || {};
     const hasRegions = Object.keys(regions).length > 0;
 
+    const buildRegionOptionsHTML = () => {
+        const parts = [];
+        if (!countryMeta.nationalBase) {
+            parts.push(`<option value="national">${escapeHTML(locale["noRegion"])}</option>`);
+        }
+        for (const group of Object.keys(regions)) {
+            const val = regions[group];
+            if (val && typeof val === "object") {
+                parts.push(`<optgroup label="${escapeHTML(group)}">${Object.keys(val).map(region => `<option value="${escapeHTML(region)}" ${countryCode === selectedCountry && region === selectedRegion ? "selected" : ""}>${escapeHTML(val[region])}</option>`).join("")}</optgroup>`);
+            } else {
+                parts.push(`<option value="${escapeHTML(group)}" ${countryCode === selectedCountry && group === selectedRegion ? "selected" : ""}>${escapeHTML(val)}</option>`);
+            }
+        }
+        return parts.join("");
+    };
+
+    if (regionQuickEl && regionBar) {
+        regionQuickEl.innerHTML = "";
+        if (!hasRegions) {
+            regionBar.setAttribute("hidden", "");
+        } else {
+            regionBar.removeAttribute("hidden");
+            regionQuickEl.innerHTML = buildRegionOptionsHTML();
+            regionQuickEl.value = (countryCode === selectedCountry && selectedRegion && regionQuickEl.querySelector(`option[value="${CSS.escape(selectedRegion)}"]`))
+                ? selectedRegion
+                : (regionQuickEl.options[0]?.value || "");
+        }
+    }
+
+    if (!regionEl || regionEl.tagName !== "SELECT") return;
     regionEl.innerHTML = "";
     if (!hasRegions) {
         regionEl.setAttribute("hidden", "");
@@ -203,12 +234,10 @@ const populateRegionDropdown = (countryCode) => {
 
     regionEl.removeAttribute("hidden");
     if (regionLabel) regionLabel.removeAttribute("hidden");
-    if (!countryMeta.nationalBase) {
-        regionEl.insertAdjacentHTML("beforeend", `<option value="national">${escapeHTML(locale["noRegion"])}</option>`);
+    regionEl.innerHTML = buildRegionOptionsHTML();
+    if (countryCode === selectedCountry && selectedRegion && regionEl.querySelector(`option[value="${CSS.escape(selectedRegion)}"]`)) {
+        regionEl.value = selectedRegion;
     }
-    regionEl.insertAdjacentHTML("beforeend", Object.keys(regions).map(group => `<optgroup label="${escapeHTML(group)}">
-        ${Object.keys(regions[group]).map(region => `<option value="${escapeHTML(region)}" ${countryCode === selectedCountry && region === selectedRegion ? "selected" : ""}>${escapeHTML(regions[group][region])}</option>`).join("")}
-    </optgroup>`).join(""));
 };
 
 languageDropdown.addEventListener("change", e => {
@@ -229,6 +258,8 @@ languageDropdown.addEventListener("change", e => {
     });
     const noRegOpt = document.querySelector('#region option[value="national"]');
     if (noRegOpt) noRegOpt.textContent = locale["noRegion"];
+    const noRegQuickOpt = document.querySelector('#region-quick-select option[value="national"]');
+    if (noRegQuickOpt) noRegQuickOpt.textContent = locale["noRegion"];
     const curSrcEl = document.querySelector(".source-header .current-source");
     if (curSrcEl && currentCategory === 0) curSrcEl.innerText = getMainSourceLabel(selectedCountry);
     updateSelectWidth(languageDropdown);
@@ -1518,6 +1549,14 @@ const fetchCountryData = async (countryCode, regionCode) => {
         zappr.ratios = {};
     }
 
+const canonicalChannelKey = (name) => {
+    if (!name) return "";
+    return name
+        .toLowerCase()
+        .replace(/\s+(?:fhd|hd|sd|uhd|4k|hq|hevc|h\.?265|2160p|1080p|1080i|720p|576p|480p|360p)\s*$/i, "")
+        .replace(/[^a-z0-9]/g, "");
+};
+
 const isSamsungChannel = (ch) => {
     const url = (ch.url || "").toLowerCase();
     const logo = (ch.logo || "").toLowerCase();
@@ -1568,6 +1607,17 @@ const getMainSourceLabel = (countryCode = selectedCountry) => {
                 }
 
                 if (window.zappr.channels.length > 0) {
+                    const existingKeys = new Set(
+                        window.zappr.channels
+                            .filter(ch => !ch.categorySeparator && ch.name)
+                            .map(ch => canonicalChannelKey(ch.name))
+                            .filter(Boolean)
+                    );
+                    const dedupedRegular = regularChannels.filter(ch => {
+                        const key = canonicalChannelKey(ch.name);
+                        return !key || !existingKeys.has(key);
+                    });
+
                     const maxNonFastLcn = window.zappr.channels.reduce(
                         (max, ch) => (typeof ch.lcn === "number" && ch.lcn < 4000 && ch.lcn > max ? ch.lcn : max),
                         900
@@ -1579,10 +1629,10 @@ const getMainSourceLabel = (countryCode = selectedCountry) => {
                     );
                     let nextFastLcn = Math.max(5001, maxFastLcn + 1);
 
-                    if (regularChannels.length > 0) {
+                    if (dedupedRegular.length > 0) {
                         window.zappr.channels.push({ categorySeparator: locale["iptvOrgSource"], id: "iptv-org" });
                         window.zappr.channels = window.zappr.channels.concat(
-                            regularChannels.map(ch => ({ ...ch, lcn: nextRegLcn++ }))
+                            dedupedRegular.map(ch => ({ ...ch, lcn: nextRegLcn++ }))
                         );
                     }
                     if (!hasExistingSamsung && samsungChannels.length > 0) {
@@ -1660,6 +1710,8 @@ if (localStorage.getItem("region") != null && localStorage.getItem("region") != 
     if (new URLSearchParams(location.search).get("androidtv") === null) {
         const regionSelect = document.querySelector("#region");
         if (regionSelect) regionSelect.value = localStorage.getItem("region");
+        const regionQuickSelect = document.querySelector("#region-quick-select");
+        if (regionQuickSelect) regionQuickSelect.value = localStorage.getItem("region");
     } else {
         const regRadio = document.querySelector(`input[value="${localStorage.getItem("region")}"]`);
         if (regRadio) regRadio.checked = true;
@@ -2591,7 +2643,12 @@ const updateSelectWidth = (e) => {
 
 document.querySelector("#region").addEventListener("change", e => {
     if (document.querySelector("#region [selected]")) document.querySelector("#region [selected]").removeAttribute("selected");
-    if (new URLSearchParams(location.search).get("androidtv") === null) document.querySelector(`#region option[value="${e.target.value}"]`).setAttribute("selected", "");
+    if (new URLSearchParams(location.search).get("androidtv") === null) {
+        const opt = document.querySelector(`#region option[value="${CSS.escape(e.target.value)}"]`);
+        if (opt) opt.setAttribute("selected", "");
+        const regionQuickEl = document.querySelector("#region-quick-select");
+        if (regionQuickEl) regionQuickEl.value = e.target.value;
+    }
     document.querySelector("#save-and-reload").removeAttribute("hidden");
     localStorage.setItem("region", document.querySelector("#region").value);
 });
@@ -2747,6 +2804,52 @@ const switchCountry = async (newCountry) => {
     await loadEPGForCountry(newCountry);
 };
 
+const switchRegion = async (newRegion) => {
+    selectedRegion = newRegion || "national";
+    if (selectedRegion === "national") {
+        localStorage.setItem("region", "national");
+    } else {
+        localStorage.setItem("region", selectedRegion);
+    }
+
+    const regionEl = document.querySelector("#region");
+    if (regionEl && regionEl.tagName === "SELECT") {
+        const prevSelected = regionEl.querySelector("[selected]");
+        if (prevSelected) prevSelected.removeAttribute("selected");
+        regionEl.value = selectedRegion;
+        const opt = regionEl.querySelector(`option[value="${CSS.escape(selectedRegion)}"]`);
+        if (opt) opt.setAttribute("selected", "");
+        updateSelectWidth(regionEl);
+    }
+    const regionQuickEl = document.querySelector("#region-quick-select");
+    if (regionQuickEl && regionQuickEl.value !== selectedRegion) {
+        regionQuickEl.value = selectedRegion;
+    }
+
+    // Reset active search & EPG panel
+    const searchInput = document.querySelector("#search-input input");
+    if (searchInput) searchInput.value = "";
+    document.querySelector("#search-results").style.display = "none";
+    document.querySelector("#search-results").innerHTML = "";
+    document.querySelector("#search").innerHTML = "";
+    document.querySelector("#channels").style.display = "block";
+    document.querySelector("#channels-column").classList.remove("epg-visible", "epg-expanded", "search-visible");
+    currentlyPlaying = "";
+
+    await fetchCountryData(selectedCountry, selectedRegion);
+    const newHeights = computeChannelHeights(zappr.channels);
+    virtualList.setItems(zappr.channels, newHeights);
+    if (fastChannelsPresent) sourceHeaderOnScroll();
+    await loadEPGForCountry(selectedCountry);
+};
+
+const regionQuickSelectEl = document.querySelector("#region-quick-select");
+if (regionQuickSelectEl) {
+    regionQuickSelectEl.addEventListener("change", (e) => {
+        switchRegion(e.target.value);
+    });
+}
+
 const closeCountryPicker = () => {
     if (countryPickerDropdown) countryPickerDropdown.setAttribute("hidden", "");
     if (countryPickerBtn) countryPickerBtn.setAttribute("aria-expanded", "false");
@@ -2901,8 +3004,8 @@ document.querySelector("#search-icon").addEventListener("click", () => {
 });
 
 const updateCurrentlyPlayingEPG = async () => {
-    for (const channel in Array.from(document.querySelectorAll(".channel[data-epg-source]"))) {
-        const currentChannel = document.querySelectorAll(".channel[data-epg-source]")[channel];
+    const channelEls = Array.from(document.querySelectorAll(".channel[data-epg-source]"));
+    for (const currentChannel of channelEls) {
         const epgSource = currentChannel.dataset.epgSource;
         const epgID = currentChannel.dataset.epgId;
         if (window.zappr.epg && window.zappr.epg[epgSource] && window.zappr.epg[epgSource][epgID]) {
@@ -2922,8 +3025,10 @@ const updateCurrentlyPlayingEPG = async () => {
                 if (document.querySelector(`#epg[data-epg-source="${epgSource}"][data-epg-id="${epgID}"] .epg-item-container[data-start-time="${nowOnAir.startTime.unix}"]`) != null) document.querySelector(`#epg[data-epg-source="${epgSource}"][data-epg-id="${epgID}"] .epg-item-container[data-start-time="${nowOnAir.startTime.unix}"]`).classList.add("on-air");
             } else currentChannel.classList.add("epg-disabled");
         } else currentChannel.classList.add("epg-disabled");
-        await updateRestartablePrograms();
     };
+    if (channelEls.length > 0) {
+        await updateRestartablePrograms();
+    }
 };
 
 if (new URLSearchParams(location.search).get("lcn") != null) {

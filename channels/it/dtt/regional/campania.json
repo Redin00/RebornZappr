@@ -125,6 +125,13 @@
             "url": "https://stream10.xdevel.com/video14s975955-1911/stream/playlist.m3u8"
         },
         {
+            "lcn": 75,
+            "logo": "tvacampania",
+            "name": "TVA Campania",
+            "type": "hls",
+            "url": "https://stream10.xdevel.com/video0s978817-3107/stream/playlist.m3u8"
+        },
+        {
             "lcn": 76,
             "logo": "kisskissnapoli",
             "name": "Kiss Kiss Napoli TV",
@@ -162,17 +169,24 @@
         },
         {
             "lcn": 79,
+            "logo": "infocilento",
+            "name": "InfoCilento",
+            "type": "hls",
+            "url": "https://nrvideo1.newradio.it:1936/pskfvahhcs/pskfvahhcs/playlist.m3u8"
+        },
+        {
+            "lcn": 79,
             "logo": "noratv",
             "name": "Nora TV",
             "type": "hls",
             "url": "https://57068da1deb21.streamlock.net/noratv/noratv/playlist.m3u8"
         },
         {
-            "lcn": 79,
-            "logo": "infocilento",
-            "name": "InfoCilento",
+            "lcn": 80,
+            "logo": "lecronache",
+            "name": "Le Cronache TV",
             "type": "hls",
-            "url": "https://nrvideo1.newradio.it:1936/pskfvahhcs/pskfvahhcs/playlist.m3u8"
+            "url": "https://stream7.livinlive.it/lecronache/live/playlist.m3u8"
         },
         {
             "lcn": 80,
@@ -187,17 +201,17 @@
         },
         {
             "lcn": 81,
-            "logo": "teleischia",
-            "name": "TeleIschia",
-            "type": "hls",
-            "url": "https://rst.saiuzwebnetwork.it:8081/teleischia/index.m3u8"
-        },
-        {
-            "lcn": 81,
             "logo": "italia2news",
             "name": "Italia 2 News",
             "type": "hls",
             "url": "https://59d7d6f47d7fc.streamlock.net/italia2/italia2/playlist.m3u8"
+        },
+        {
+            "lcn": 81,
+            "logo": "teleischia",
+            "name": "TeleIschia",
+            "type": "hls",
+            "url": "https://rst.saiuzwebnetwork.it:8081/teleischia/index.m3u8"
         },
         {
             "lcn": 82,
@@ -221,11 +235,11 @@
             "url": "https://diretta.arcapuglia.it:8080/live/teleluna/index.m3u8"
         },
         {
-            "lcn": 84,
-            "logo": "radiocrc",
-            "name": "Radio CRC TV",
+            "lcn": 83,
+            "logo": "tvluna",
+            "name": "TVM",
             "type": "hls",
-            "url": "https://rst2.saiuzwebnetwork.it:8081/crc/index.m3u8"
+            "url": "https://diretta.arcapuglia.it:8080/live/teleluna/index.m3u8"
         },
         {
             "lcn": 84,
@@ -233,6 +247,13 @@
             "name": "LabTV",
             "type": "hls",
             "url": "https://customer-yzibk50951uq418a.cloudflarestream.com/a58893dee4b9922a75e41b4ec4243f84/manifest/video.m3u8"
+        },
+        {
+            "lcn": 84,
+            "logo": "radiocrc",
+            "name": "Radio CRC TV",
+            "type": "hls",
+            "url": "https://rst2.saiuzwebnetwork.it:8081/crc/index.m3u8"
         },
         {
             "lcn": 85,
@@ -282,27 +303,29 @@
             "name": "Videonola",
             "type": "hls",
             "url": "https://videonola.aswifi.it/videonolaabr/live.m3u8",
-            "hbbtv": [{
-                "sublcn": 1,
-                "logo": "telestabia",
-                "name": "TeleStabia",
-                "type": "hls",
-                "url": "https://stream3.aswifi.it/giglitv/live/index.m3u8"
-            },
-            {
-                "sublcn": 2,
-                "logo": "settv",
-                "name": "SET TV",
-                "type": "hls",
-                "url": "https://stream1.aswifi.it/settv/live/index.m3u8"
-            },
-            {
-                "sublcn": 3,
-                "logo": "mividatv",
-                "name": "Mi Vida TV",
-                "type": "hls",
-                "url": "https://webtv.topwebhost.gr:3205/stream/play.m3u8"
-            }]
+            "hbbtv": [
+                {
+                    "sublcn": 1,
+                    "logo": "telestabia",
+                    "name": "TeleStabia",
+                    "type": "hls",
+                    "url": "https://stream3.aswifi.it/giglitv/live/index.m3u8"
+                },
+                {
+                    "sublcn": 2,
+                    "logo": "settv",
+                    "name": "SET TV",
+                    "type": "hls",
+                    "url": "https://stream1.aswifi.it/settv/live/index.m3u8"
+                },
+                {
+                    "sublcn": 3,
+                    "logo": "mividatv",
+                    "name": "Mi Vida TV",
+                    "type": "hls",
+                    "url": "https://webtv.topwebhost.gr:3205/stream/play.m3u8"
+                }
+            ]
         },
         {
             "lcn": 95,
@@ -313,6 +336,13 @@
         },
         {
             "lcn": 96,
+            "logo": "campaniatv",
+            "name": "Campania TV",
+            "type": "hls",
+            "url": "https://rst2.saiuzwebnetwork.it:8081/telemiracoli/index.m3u8"
+        },
+        {
+            "lcn": 96,
             "logo": "tv7benevento",
             "name": "TV7",
             "type": "hls",
@@ -320,11 +350,11 @@
             "cssfix": "stretch"
         },
         {
-            "lcn": 96,
-            "logo": "campaniatv",
-            "name": "Campania TV",
+            "lcn": 97,
+            "logo": "primatvnapoli",
+            "name": "Prima TV Napoli",
             "type": "hls",
-            "url": "https://rst2.saiuzwebnetwork.it:8081/telemiracoli/index.m3u8"
+            "url": "https://57068da1deb21.streamlock.net/primatvnapoli/primatvnapoli/playlist.m3u8"
         },
         {
             "lcn": 97,
@@ -334,11 +364,12 @@
             "url": "https://stream1.aswifi.it/settv/live/index.m3u8"
         },
         {
-            "lcn": 97,
-            "logo": "primatvnapoli",
-            "name": "Prima TV Napoli",
-            "type": "hls",
-            "url": "https://57068da1deb21.streamlock.net/primatvnapoli/primatvnapoli/playlist.m3u8"
+            "lcn": 98,
+            "logo": "telesperanza",
+            "name": "TSTV Benevento",
+            "subtitle": "Attivo solo durante alcuni programmi in diretta",
+            "type": "youtube",
+            "url": "UCosl7AgBjoBfetmRpyD7a6Q"
         },
         {
             "lcn": 99,
@@ -358,66 +389,75 @@
                 "source": "uvotv",
                 "id": "Tele Dehon_it"
             },
-            "hbbtv": [{
-                "sublcn": 1,
-                "logo": "icarotv.svg",
-                "name": "Icaro TV",
-                "type": "hls",
-                "url": "https://59d7d6f47d7fc.streamlock.net/icarotv/icarotv/playlist.m3u8",
-                "epg": {
-                    "source": "uvotv",
-                    "id": "Icaro TV_it"
+            "hbbtv": [
+                {
+                    "sublcn": 1,
+                    "logo": "icarotv.svg",
+                    "name": "Icaro TV",
+                    "type": "hls",
+                    "url": "https://59d7d6f47d7fc.streamlock.net/icarotv/icarotv/playlist.m3u8",
+                    "epg": {
+                        "source": "uvotv",
+                        "id": "Icaro TV_it"
+                    }
+                },
+                {
+                    "sublcn": 2,
+                    "logo": "teleliguriasud",
+                    "name": "Tele Liguria Sud",
+                    "type": "hls",
+                    "url": "https://5f22d76e220e1.streamlock.net/tls/tls/playlist.m3u8"
+                },
+                {
+                    "sublcn": 3,
+                    "logo": "tvl.svg",
+                    "name": "TVL",
+                    "type": "hls",
+                    "url": "https://oj7lnw79lg82-hls-live.mariatvcdn.it/mariatvcdn/70564e1c6884c007c76f0c128d679eed.sdp/playlist.m3u8"
+                },
+                {
+                    "sublcn": 4,
+                    "logo": "teleradiopace1",
+                    "name": "TeleRadioPace 1",
+                    "type": "hls",
+                    "url": "https://jk3lz2bwlw79-hls-live.mariatvcdn.it/teleradiopace1/efcc8fc46cab26315ce3f5845d76008f.sdp/playlist.m3u8",
+                    "epg": {
+                        "source": "uvotv",
+                        "id": "TELERADIOPACE 1_it"
+                    }
+                },
+                {
+                    "sublcn": 5,
+                    "logo": "videonovara",
+                    "name": "Videonovara",
+                    "hd": true,
+                    "type": "hls",
+                    "url": "https://wb.top-ix.org/redirect/avtvlive/videonovara/streaming?type=m3u8"
+                },
+                {
+                    "sublcn": 6,
+                    "logo": "radiofratesole",
+                    "name": "Radio Frate Sole",
+                    "radio": "video",
+                    "type": "hls",
+                    "url": "https://5926fc9c7c5b2.streamlock.net/9304/9304/playlist.m3u8"
+                },
+                {
+                    "sublcn": 7,
+                    "logo": "radiopace",
+                    "name": "Radio Pace",
+                    "radio": "video",
+                    "type": "hls",
+                    "url": "https://stream.mariatvcdn.com/trpradio/c92dd777d146ffcd75d0b6cfb13a9153.sdp/playlist.m3u8"
                 }
-            },
-            {
-                "sublcn": 2,
-                "logo": "teleliguriasud",
-                "name": "Tele Liguria Sud",
-                "type": "hls",
-                "url": "https://5f22d76e220e1.streamlock.net/tls/tls/playlist.m3u8"
-            },
-            {
-                "sublcn": 3,
-                "logo": "tvl.svg",
-                "name": "TVL",
-                "type": "hls",
-                "url": "https://oj7lnw79lg82-hls-live.mariatvcdn.it/mariatvcdn/70564e1c6884c007c76f0c128d679eed.sdp/playlist.m3u8"
-            },
-            {
-                "sublcn": 4,
-                "logo": "teleradiopace1",
-                "name": "TeleRadioPace 1",
-                "type": "hls",
-                "url": "https://jk3lz2bwlw79-hls-live.mariatvcdn.it/teleradiopace1/efcc8fc46cab26315ce3f5845d76008f.sdp/playlist.m3u8",
-                "epg": {
-                    "source": "uvotv",
-                    "id": "TELERADIOPACE 1_it"
-                }
-            },
-            {
-                "sublcn": 5,
-                "logo": "videonovara",
-                "name": "Videonovara",
-                "hd": true,
-                "type": "hls",
-                "url": "https://wb.top-ix.org/redirect/avtvlive/videonovara/streaming?type=m3u8"
-            },
-            {
-                "sublcn": 6,
-                "logo": "radiofratesole",
-                "name": "Radio Frate Sole",
-                "radio": "video",
-                "type": "hls",
-                "url": "https://5926fc9c7c5b2.streamlock.net/9304/9304/playlist.m3u8"        
-            },
-            {
-                "sublcn": 7,
-                "logo": "radiopace",
-                "name": "Radio Pace",
-                "radio": "video",
-                "type": "hls",
-                "url": "https://stream.mariatvcdn.com/trpradio/c92dd777d146ffcd75d0b6cfb13a9153.sdp/playlist.m3u8"
-            }]
+            ]
+        },
+        {
+            "lcn": 111,
+            "logo": "zonarcs",
+            "name": "Zona RCS TV",
+            "type": "hls",
+            "url": "https://stream9.xdevel.com/video0s975429-131/stream/playlist.m3u8"
         },
         {
             "lcn": 114,
@@ -483,13 +523,15 @@
             "name": "Radio Castelluccio",
             "type": "audio",
             "url": "https://stream3.xdevel.com/audio0s975429-130/stream/icecast.audio",
-            "hbbtv": [{
-                "sublcn": 1,
-                "logo": "radiocastelluccio",
-                "name": "Radio Castelluccio TV",
-                "type": "hls",
-                "url": "https://stream9.xdevel.com/video0s975429-131/stream/playlist.m3u8"
-            }]
+            "hbbtv": [
+                {
+                    "sublcn": 1,
+                    "logo": "radiocastelluccio",
+                    "name": "Radio Castelluccio TV",
+                    "type": "hls",
+                    "url": "https://stream9.xdevel.com/video0s975429-131/stream/playlist.m3u8"
+                }
+            ]
         },
         {
             "lcn": 788,
@@ -497,14 +539,16 @@
             "name": "Romantica Radio",
             "type": "audio",
             "url": "https://onair18.xdevel.com/proxy/romantica_ice?mp=/romantica",
-            "hbbtv": [{
-                "sublcn": 1,
-                "logo": "romanticaradio.svg",
-                "name": "Romantica TV",
-                "hd": true,
-                "type": "hls",
-                "url": "https://stream10.xdevel.com/video0s977363-1901/stream/playlist_dvr.m3u8"
-            }]
+            "hbbtv": [
+                {
+                    "sublcn": 1,
+                    "logo": "romanticaradio.svg",
+                    "name": "Romantica TV",
+                    "hd": true,
+                    "type": "hls",
+                    "url": "https://stream10.xdevel.com/video0s977363-1901/stream/playlist_dvr.m3u8"
+                }
+            ]
         }
     ]
 }

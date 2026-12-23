@@ -102,20 +102,22 @@
             "type": "hls",
             "url": "https://3177cee185284d2990021eccc8b06ae6.msvdn.net/live/S55287570/tq6PELOcQoAf/playlist.m3u8",
             "hd": true,
-            "hbbtv": [{
-                "sublcn": 1,
-                "logo": "teletutto2",
-                "name": "Teletutto 2",
-                "type": "hls",
-                "url": "https://3177cee185284d2990021eccc8b06ae6.msvdn.net/live/S75141837/T3wd5WoxAo4B/playlist.m3u8"
-            },
-            {
-                "sublcn": 2,
-                "logo": "teletutto24",
-                "name": "Teletutto 24",
-                "type": "hls",
-                "url": "https://3177cee185284d2990021eccc8b06ae6.msvdn.net/live/S64637685/c2e0XXmwILE9/playlist.m3u8"
-            }]
+            "hbbtv": [
+                {
+                    "sublcn": 1,
+                    "logo": "teletutto2",
+                    "name": "Teletutto 2",
+                    "type": "hls",
+                    "url": "https://3177cee185284d2990021eccc8b06ae6.msvdn.net/live/S75141837/T3wd5WoxAo4B/playlist.m3u8"
+                },
+                {
+                    "sublcn": 2,
+                    "logo": "teletutto24",
+                    "name": "Teletutto 24",
+                    "type": "hls",
+                    "url": "https://3177cee185284d2990021eccc8b06ae6.msvdn.net/live/S64637685/c2e0XXmwILE9/playlist.m3u8"
+                }
+            ]
         },
         {
             "lcn": 17,
@@ -128,85 +130,87 @@
                 "source": "uvotv",
                 "id": "TELECOLOR.tvprofil_it"
             },
-            "hbbtv": [{
-                "sublcn": 1,
-                "logo": "tv33.svg",
-                "name": "TV33 Bolzano",
-                "type": "hls",
-                "url": "https://64b16f23efbee.streamlock.net/tv33bz/tv33bz/playlist.m3u8",
-                "epg": {
-                    "source": "tv33",
-                    "id": "alto-adige"
+            "hbbtv": [
+                {
+                    "sublcn": 1,
+                    "logo": "tv33.svg",
+                    "name": "TV33 Bolzano",
+                    "type": "hls",
+                    "url": "https://64b16f23efbee.streamlock.net/tv33bz/tv33bz/playlist.m3u8",
+                    "epg": {
+                        "source": "tv33",
+                        "id": "alto-adige"
+                    }
+                },
+                {
+                    "sublcn": 2,
+                    "logo": "ètvrete7.svg",
+                    "name": "èTV Rete 7",
+                    "type": "hls",
+                    "url": "https://live.ipstream.it/etv/etv.stream/playlist.m3u8",
+                    "epg": {
+                        "source": "uvotv",
+                        "id": "eTV Rete 7.tvprofil_it"
+                    }
+                },
+                {
+                    "sublcn": 3,
+                    "logo": "ètvmarche.svg",
+                    "name": "èTV Marche",
+                    "type": "hls",
+                    "url": "https://live.ipstream.it/etvmarche/etvmarche.stream/playlist.m3u8",
+                    "epg": {
+                        "source": "ètv",
+                        "id": "Palinsesto_Marche"
+                    }
+                },
+                {
+                    "sublcn": 4,
+                    "logo": "telereporter",
+                    "name": "Telereporter",
+                    "type": "hls",
+                    "url": "https://5f22d76e220e1.streamlock.net/telereporter/telereporter/playlist.m3u8",
+                    "epg": {
+                        "source": "publirose",
+                        "id": "telereporter"
+                    }
+                },
+                {
+                    "sublcn": 5,
+                    "logo": "telecampione.svg",
+                    "name": "Telecampione",
+                    "type": "hls",
+                    "url": "https://5f22d76e220e1.streamlock.net/telecampione/telecampione/playlist.m3u8",
+                    "epg": {
+                        "source": "publirose",
+                        "id": "telecampione"
+                    }
+                },
+                {
+                    "sublcn": 6,
+                    "logo": "laziotv.svg",
+                    "name": "Lazio TV",
+                    "hd": true,
+                    "type": "hls",
+                    "url": "https://streaming.softwarecreation.it/LazioTv/LazioTv/playlist.m3u8",
+                    "epg": {
+                        "source": "softwarecreation",
+                        "id": "LazioTv"
+                    }
+                },
+                {
+                    "sublcn": 7,
+                    "logo": "goldtv.svg",
+                    "name": "Gold TV",
+                    "hd": true,
+                    "type": "hls",
+                    "url": "https://streaming.softwarecreation.it/GoldTv/GoldTv/playlist.m3u8",
+                    "epg": {
+                        "source": "softwarecreation",
+                        "id": "GoldTv"
+                    }
                 }
-            },
-            {
-                "sublcn": 2,
-                "logo": "ètvrete7.svg",
-                "name": "èTV Rete 7",
-                "type": "hls",
-                "url": "https://live.ipstream.it/etv/etv.stream/playlist.m3u8",
-                "epg": {
-                    "source": "uvotv",
-                    "id": "eTV Rete 7.tvprofil_it"
-                }
-            },
-            {
-                "sublcn": 3,
-                "logo": "ètvmarche.svg",
-                "name": "èTV Marche",
-                "type": "hls",
-                "url": "https://live.ipstream.it/etvmarche/etvmarche.stream/playlist.m3u8",
-                "epg": {
-                    "source": "ètv",
-                    "id": "Palinsesto_Marche"
-                }
-            },
-            {
-                "sublcn": 4,
-                "logo": "telereporter",
-                "name": "Telereporter",
-                "type": "hls",
-                "url": "https://5f22d76e220e1.streamlock.net/telereporter/telereporter/playlist.m3u8",
-                "epg": {
-                    "source": "publirose",
-                    "id": "telereporter"
-                }
-            },
-            {
-                "sublcn": 5,
-                "logo": "telecampione.svg",
-                "name": "Telecampione",
-                "type": "hls",
-                "url": "https://5f22d76e220e1.streamlock.net/telecampione/telecampione/playlist.m3u8",
-                "epg": {
-                    "source": "publirose",
-                    "id": "telecampione"
-                }
-            },
-            {
-                "sublcn": 6,
-                "logo": "laziotv.svg",
-                "name": "Lazio TV",
-                "hd": true,
-                "type": "hls",
-                "url": "https://streaming.softwarecreation.it/LazioTv/LazioTv/playlist.m3u8",
-                "epg": {
-                    "source": "softwarecreation",
-                    "id": "LazioTv"
-                }
-            },
-            {
-                "sublcn": 7,
-                "logo": "goldtv.svg",
-                "name": "Gold TV",
-                "hd": true,
-                "type": "hls",
-                "url": "https://streaming.softwarecreation.it/GoldTv/GoldTv/playlist.m3u8",
-                "epg": {
-                    "source": "softwarecreation",
-                    "id": "GoldTv"
-                }
-            }]
+            ]
         },
         {
             "lcn": 18,
@@ -275,21 +279,22 @@
             "subtitle": "/ One TV 79",
             "type": "hls",
             "url": "https://media2.streambrothers.com:19360/8160/8160.m3u8",
-            "hbbtv": [{
-                "sublcn": 1,
-                "logo": "radio45giri",
-                "name": "Radio 45 Giri",
-                "type": "audio",
-                "url": "https://media2.streambrothers.com:8014/source"
-            },
-            {
-                "sublcn": 2,
-                "logo": "miamigoradio.svg",
-                "name": "Mi Amigo Radio",
-                "type": "audio",
-                "url": "https://nr12.newradio.it:8662/Live"
-            }
-        ]
+            "hbbtv": [
+                {
+                    "sublcn": 1,
+                    "logo": "radio45giri",
+                    "name": "Radio 45 Giri",
+                    "type": "audio",
+                    "url": "https://media2.streambrothers.com:8014/source"
+                },
+                {
+                    "sublcn": 2,
+                    "logo": "miamigoradio.svg",
+                    "name": "Mi Amigo Radio",
+                    "type": "audio",
+                    "url": "https://nr12.newradio.it:8662/Live"
+                }
+            ]
         },
         {
             "lcn": 80,
@@ -353,6 +358,13 @@
             }
         },
         {
+            "lcn": 90,
+            "logo": "valpadanatv",
+            "name": "Valpadana TV",
+            "type": "hls",
+            "url": "https://5db313b643fd8.streamlock.net/valpadanatv/valpadanatv/playlist.m3u8"
+        },
+        {
             "lcn": 92,
             "logo": "italia8prestige",
             "name": "Italia 8 Prestige",
@@ -388,20 +400,22 @@
                 "source": "digitalbitrate",
                 "id": "tlu/TLU_CH22_2010"
             },
-            "hbbtv": [{
-                "sublcn": 1,
-                "logo": "teleleonessa",
-                "name": "Teleleonessa",
-                "type": "hls",
-                "url": "https://59d7d6f47d7fc.streamlock.net/teleleonessa/teleleonessa/playlist.m3u8"
-            },
-            {
-                "sublcn": 2,
-                "logo": "radiosuper",
-                "name": "Radio Super",
-                "type": "audio",
-                "url": "https://audio.streamshow.it/proxy/supertv?mp=/stream;"
-            }]
+            "hbbtv": [
+                {
+                    "sublcn": 1,
+                    "logo": "teleleonessa",
+                    "name": "Teleleonessa",
+                    "type": "hls",
+                    "url": "https://59d7d6f47d7fc.streamlock.net/teleleonessa/teleleonessa/playlist.m3u8"
+                },
+                {
+                    "sublcn": 2,
+                    "logo": "radiosuper",
+                    "name": "Radio Super",
+                    "type": "audio",
+                    "url": "https://audio.streamshow.it/proxy/supertv?mp=/stream;"
+                }
+            ]
         },
         {
             "lcn": 97,
@@ -417,13 +431,22 @@
             "subtitle": "(TeleClusone)",
             "type": "twitch",
             "url": "orobiktv2025",
-            "hbbtv": [{
-                "sublcn": 1,
-                "logo": "radioloco",
-                "name": "Radio Loco",
-                "type": "audio",
-                "url": "https://s32.myradiostream.com/:17878/listen.mp3"
-            }]
+            "hbbtv": [
+                {
+                    "sublcn": 1,
+                    "logo": "radioloco",
+                    "name": "Radio Loco",
+                    "type": "audio",
+                    "url": "https://s32.myradiostream.com/:17878/listen.mp3"
+                }
+            ]
+        },
+        {
+            "lcn": 99,
+            "logo": "telestella",
+            "name": "Telestella",
+            "type": "hls",
+            "url": "https://5db313b643fd8.streamlock.net/telestella/telestella/playlist.m3u8"
         },
         {
             "lcn": 111,
@@ -439,34 +462,36 @@
             "hd": true,
             "type": "hls",
             "url": "https://srvx1.selftv.video/cafe/smil:live/playlist.m3u8",
-            "hbbtv": [{
-                "sublcn": 1,
-                "logo": "stereocittà.svg",
-                "name": "Stereocittà",
-                "type": "audio",
-                "url": "https://geminione.it/proxy/stereocitta/stream"
-            },
-            {
-                "sublcn": 2,
-                "logo": "radiogemini",
-                "name": "Radio Gemini",
-                "type": "audio",
-                "url": "https://geminione.it/proxy/gemini/stream"
-            },
-            {
-                "sublcn": 3,
-                "logo": "friulitv24",
-                "name": "FriuliTV24",
-                "type": "hls",
-                "url": "https://585b674743bbb.streamlock.net/9080/9080/playlist.m3u8"
-            },
-            {
-                "sublcn": 4,
-                "logo": "radiocafè",
-                "name": "Radio Cafè",
-                "type": "audio",
-                "url": "https://geminione.it/proxy/test/stream"  
-            }]
+            "hbbtv": [
+                {
+                    "sublcn": 1,
+                    "logo": "stereocittà.svg",
+                    "name": "Stereocittà",
+                    "type": "audio",
+                    "url": "https://geminione.it/proxy/stereocitta/stream"
+                },
+                {
+                    "sublcn": 2,
+                    "logo": "radiogemini",
+                    "name": "Radio Gemini",
+                    "type": "audio",
+                    "url": "https://geminione.it/proxy/gemini/stream"
+                },
+                {
+                    "sublcn": 3,
+                    "logo": "friulitv24",
+                    "name": "FriuliTV24",
+                    "type": "hls",
+                    "url": "https://585b674743bbb.streamlock.net/9080/9080/playlist.m3u8"
+                },
+                {
+                    "sublcn": 4,
+                    "logo": "radiocafè",
+                    "name": "Radio Cafè",
+                    "type": "audio",
+                    "url": "https://geminione.it/proxy/test/stream"
+                }
+            ]
         },
         {
             "lcn": 113,
@@ -489,6 +514,22 @@
             "name": "Radio Birikina TV",
             "type": "hls",
             "url": "https://str02.fluid.stream/RadioBirikinaTV/livestream/playlist.m3u8"
+        },
+        {
+            "lcn": 117,
+            "logo": "studiopiù",
+            "name": "StudioPiù TV",
+            "type": "hls",
+            "url": "https://5a1178b42cc03.streamlock.net/studiopiutv/studiopiutv/playlist.m3u8",
+            "hbbtv": [
+                {
+                    "sublcn": 1,
+                    "logo": "607080radio",
+                    "name": "60 70 80 TV",
+                    "type": "hls",
+                    "url": "https://5a1178b42cc03.streamlock.net/607080stream/607080stream/playlist.m3u8"
+                }
+            ]
         },
         {
             "lcn": 119,
@@ -533,21 +574,23 @@
             "name": "Telemantova",
             "type": "hls",
             "url": "https://5ce9406b73c33.streamlock.net/TeleMantova/livestream/playlist.m3u8",
-            "hbbtv": [{
-                "sublcn": 1,
-                "logo": "telearena.svg",
-                "name": "Telearena",
-                "hd": true,
-                "type": "hls",
-                "url": "https://5f204aff97bee.streamlock.net/TeleArena/livestream/playlist.m3u8"
-            },
-            {
-                "sublcn": 2,
-                "logo": "radioverona.svg",
-                "name": "Radio Verona",
-                "type": "audio",
-                "url": "https://ice04.fluidstream.net/fluid0405.mp3"
-            }]
+            "hbbtv": [
+                {
+                    "sublcn": 1,
+                    "logo": "telearena.svg",
+                    "name": "Telearena",
+                    "hd": true,
+                    "type": "hls",
+                    "url": "https://5f204aff97bee.streamlock.net/TeleArena/livestream/playlist.m3u8"
+                },
+                {
+                    "sublcn": 2,
+                    "logo": "radioverona.svg",
+                    "name": "Radio Verona",
+                    "type": "audio",
+                    "url": "https://ice04.fluidstream.net/fluid0405.mp3"
+                }
+            ]
         },
         {
             "lcn": 352,
