@@ -973,8 +973,8 @@
         },
         {
             "lcn": 61,
-            "logo": "il61.svg",
-            "name": "il61",
+            "logo": "clubtv.svg",
+            "name": "Club TV",
             "type": "hls",
             "url": "https://5a1178b42cc03.streamlock.net/travel/travel/playlist.m3u8",
             "epg": {
