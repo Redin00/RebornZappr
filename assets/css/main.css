@@ -668,7 +668,7 @@ body:not(.androidtv) .channel-program-end-time {
     height: calc(100% - 3rem);
     transition: 500ms;
     overflow: hidden;
-    z-index: 5;
+    z-index: 15;
     background: #242424;
 }
 #epg-header {
