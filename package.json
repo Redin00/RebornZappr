@@ -23,6 +23,8 @@
   "scripts": {
     "build": "node build.mjs",
     "dev": "vite dev",
+    "update-all": "python3 scripts/update_all.py",
+    "update-all:build": "python3 scripts/update_all.py --build",
     "update-channels": "python3 scripts/update_channels_from_iptv.py",
     "update-channels:check": "python3 scripts/update_channels_from_iptv.py --check-streams",
     "update-channels:dry": "python3 scripts/update_channels_from_iptv.py --dry-run",

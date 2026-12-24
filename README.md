@@ -11,7 +11,7 @@
 
 <br>
 
-**RebornZappr** is a lightweight, static web app for watching live TV and radio channels in your browser. It combines curated national/regional channel lists (such as Italian DTT and UK Freeview) with **21,000+ channels across 190 countries** scraped from [iptv-org](https://github.com/iptv-org), [Free-TV/IPTV](https://github.com/Free-TV/IPTV), and FAST platforms (**Samsung TV Plus**, **Pluto TV**, and **Plex** via `i.mjh.nz` / `BuddyChewChew`).
+**RebornZappr** is a lightweight, static web app for watching live TV and radio channels in your browser. It combines curated national/regional channel lists (such as Italian DTT and UK Freeview) with **20,600+ channels across 190+ countries** scraped from [iptv-org](https://github.com/iptv-org), [Free-TV/IPTV](https://github.com/Free-TV/IPTV), and FAST platforms (**Samsung TV Plus**, **Pluto TV**, and **Plex** via `i.mjh.nz` / `BuddyChewChew`).
 
 ---
 
@@ -19,16 +19,35 @@
 
 - 🌍 **Searchable Country Filter** — Instantly search and switch between 190 countries from the top country picker. Only the selected country's compact JSON file is fetched, keeping the site fast and static.
 - 🔢 **LCN Ordering & Virtualized List** — Channels are sorted by national LCN where available, with logos, HD/UHD/Radio/18+ badges, instant search, dedicated **Samsung TV Plus** / **Pluto TV** sections, and smooth virtualized scrolling.
-- 📅 **Built-in Static EPG** — Live TV programming extracted per country into compact static JSON files under `channels/epg/` (`10,000+` channels across `80` countries).
+- 📅 **Built-in Static EPG** — TV programming extracted per country into compact static JSON files under `channels/epg/` (`11,900+` channels across `91` countries). Because there is no live EPG backend, schedules expire after a few days and must be rebuilt periodically (see below).
 - 📍 **National, Regional & Multilingual** — Supports regional DTT lists and **72 UI languages**.
 - 🌐 **Multi-Format Playback** — Plays HLS (`.m3u8`), DASH (`.mpd`), ClearKey/Widevine DRM, direct streams, Twitch, and YouTube embeds in-browser, with optional `/api/hls-proxy` manifest CORS support (`functions/api/hls-proxy.js` on Cloudflare Pages, or Vite dev/preview middleware).
 - ⚡️ **Keyboard Zapping** — Use `PageUp` / `PageDown` to zap between channels, or type a channel's LCN number and press `Enter`.
 
 ---
 
-## 🔄 Updating Channel Lists
+## 🔄 Updating Channel Lists & EPG
 
-The repo includes two Python scripts (using only the Python 3 standard library):
+> **Note on static EPG:** RebornZappr has no live EPG backend — all schedules under `channels/epg/` are **static JSON snapshots** with a finite window (up to **~72 hours** for global/`it-fast` guides and **~7 days** for `it-dtt.json`). After that time, programmes will no longer appear until you **rebuild the EPG manually** (with the script below) or automatically via the included daily GitHub Actions workflow ([`.github/workflows/update-epg.yml`](.github/workflows/update-epg.yml), scheduled at `04:00 UTC`).
+
+The repo uses only the Python 3 standard library for scraping:
+
+### Quick Update (Recommended)
+Run both updaters (Italian DTT EPG + worldwide `iptv-org` / `Free-TV` / FAST + global EPG) and validate outputs in a single command:
+
+```bash
+# Refresh Italian DTT EPG, worldwide channels, FAST, and all EPG JSONs
+npm run update-all
+# (or: python3 scripts/update_all.py)
+
+# Same as above, plus rebuild dist/ afterwards
+npm run update-all:build
+
+# Optional flags
+python3 scripts/update_all.py --countries it,us,uk,fr,de
+python3 scripts/update_all.py --full-dtt --check-streams
+python3 scripts/update_all.py --dry-run
+```
 
 ### 1. Worldwide Channels, LCN, FAST & EPG (`iptv-org` + `Free-TV/IPTV` + FAST)
 Generates compact per-country channel lists under `channels/iptv/`, the `channels/iptv/countries.json` index, curated Italian FAST channels under `channels/fast/`, and static EPG guides under `channels/epg/`:
