@@ -26,6 +26,37 @@
 
 ---
 
+## 🛠️ Local Development & Static Build
+
+### Prerequisites
+- Node.js & npm
+- Python 3 (only needed when running the channel scraper scripts)
+
+### Run locally
+```bash
+git clone https://github.com/Redin00/RebornZappr.git
+cd RebornZappr
+npm install
+npm run dev
+```
+The dev server starts at `http://localhost:10000`.
+
+### Build & Deploy (Static Hosting)
+```bash
+npm run build
+```
+This builds the frontend into `dist/` and copies `channels/` (including `channels/iptv/`, `channels/fast/`, and `channels/epg/`) into `dist/channels/`. You can preview `dist/` locally with:
+```bash
+npx vite preview --host 0.0.0.0 --port 4173
+```
+
+Deploy `dist/` to **any static hosting provider** (Cloudflare Pages, GitHub Pages, Netlify, Vercel, Render Static Site, Nginx, Caddy, Apache, etc.):
+- **Build Command**: `npm run build` *(most CI hosts install `package-lock.json` dependencies automatically; add `npm install &&` only if your host does not)*
+- **Publish / Output Directory**: `dist`
+- **Pluto TV / CORS HLS Proxy (optional)**: `functions/api/hls-proxy.js` (for Cloudflare Pages Functions) and `vite.config.js` (`vite dev` / `vite preview`) provide `/api/hls-proxy` for CORS-restricted HLS manifests such as Pluto TV, while direct streams and resolved Samsung TV Plus channels work on pure static hosts as well.
+
+---
+
 ## 🔄 Updating Channel Lists & EPG
 
 > **Note on static EPG:** RebornZappr has no live EPG backend — all schedules under `channels/epg/` are **static JSON snapshots** with a finite window (up to **~72 hours** for global/`it-fast` guides and **~7 days** for `it-dtt.json`). After that time, programmes will no longer appear until you **rebuild the EPG manually** (with the script below) or automatically via the included daily GitHub Actions workflow ([`.github/workflows/update-epg.yml`](.github/workflows/update-epg.yml), scheduled at `04:00 UTC`).
@@ -77,34 +108,3 @@ python3 scripts/update_channels_from_iptv.py --epg-only
 # Preview changes without modifying files
 npm run update-channels:dry
 ```
-
----
-
-## 🛠️ Local Development & Static Build
-
-### Prerequisites
-- Node.js & npm
-- Python 3 (only needed when running the channel scraper scripts)
-
-### Run locally
-```bash
-git clone https://github.com/Redin00/RebornZappr.git
-cd RebornZappr
-npm install
-npm run dev
-```
-The dev server starts at `http://localhost:10000`.
-
-### Build & Deploy (Static Hosting)
-```bash
-npm run build
-```
-This builds the frontend into `dist/` and copies `channels/` (including `channels/iptv/`, `channels/fast/`, and `channels/epg/`) into `dist/channels/`. You can preview `dist/` locally with:
-```bash
-npx vite preview --host 0.0.0.0 --port 4173
-```
-
-Deploy `dist/` to **any static hosting provider** (Cloudflare Pages, GitHub Pages, Netlify, Vercel, Render Static Site, Nginx, Caddy, Apache, etc.):
-- **Build Command**: `npm run build` *(most CI hosts install `package-lock.json` dependencies automatically; add `npm install &&` only if your host does not)*
-- **Publish / Output Directory**: `dist`
-- **Pluto TV / CORS HLS Proxy (optional)**: `functions/api/hls-proxy.js` (for Cloudflare Pages Functions) and `vite.config.js` (`vite dev` / `vite preview`) provide `/api/hls-proxy` for CORS-restricted HLS manifests such as Pluto TV, while direct streams and resolved Samsung TV Plus channels work on pure static hosts as well.
