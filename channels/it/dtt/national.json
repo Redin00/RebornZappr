@@ -52,6 +52,31 @@
             }
         },
         {
+            "lcn": 3,
+            "logo": "rai3.svg",
+            "name": "Rai 3",
+            "hd": true,
+            "type": "hls",
+            "url": "https://mediapolis.rai.it/relinker/relinkerServlet.htm?cont=308709&output=7&forceUserAgent=rainet/4.0.5",
+            "epg": {
+                "source": "raiplay",
+                "id": "rai-3"
+            },
+            "manualRestart": {
+                "source": "rai",
+                "id": "rai-3"
+            },
+            "fallback": {
+                "type": "iframe",
+                "url": "https://www.rai.it/dl/RaiParlamento/diretta.html?videoURL=https://mediapolis.rai.it/relinker/relinkerServlet.htm&cont=308709&autoplay=true&muted=false",
+                "cssfix": "raiparlamento-embed"
+            },
+            "geoblock": {
+                "type": "hls",
+                "url": "https://lb.adriatelekom.com/Rai3/index.m3u8"
+            }
+        },
+        {
             "lcn": 4,
             "logo": "rete4.svg",
             "name": "Rete 4",
@@ -1242,31 +1267,6 @@
             "url": "https://raievent10-live.akamaized.net/hls/live/619189/raievent10/raievent10/playlist.m3u8",
             "license": "rai-akamai",
             "geoblock": true
-        },
-        {
-            "lcn": 103,
-            "logo": "rai3.svg",
-            "name": "Rai 3",
-            "hd": true,
-            "type": "hls",
-            "url": "https://mediapolis.rai.it/relinker/relinkerServlet.htm?cont=308709&output=7&forceUserAgent=rainet/4.0.5",
-            "epg": {
-                "source": "raiplay",
-                "id": "rai-3"
-            },
-            "manualRestart": {
-                "source": "rai",
-                "id": "rai-3"
-            },
-            "fallback": {
-                "type": "iframe",
-                "url": "https://www.rai.it/dl/RaiParlamento/diretta.html?videoURL=https://mediapolis.rai.it/relinker/relinkerServlet.htm&cont=308709&autoplay=true&muted=false",
-                "cssfix": "raiparlamento-embed"
-            },
-            "geoblock": {
-                "type": "hls",
-                "url": "https://lb.adriatelekom.com/Rai3/index.m3u8"
-            }
         },
         {
             "lcn": 121,

@@ -31,6 +31,9 @@
                 #country-bar, #channels, #search-results, #epg {
                     margin-top: 0% !important;
                 }
+                #epg {
+                    height: calc(100svh - 3rem) !important;
+                }
                 #tv {
                     display: block !important;
                     transform: translateY(-100%);
@@ -362,6 +365,12 @@
             <canvas width="512" height="512"></canvas>
         </div>
         <div id="overlays">
+            <div id="now-playing-badge" hidden aria-live="polite">
+                <span class="now-playing-dot"></span>
+                <span class="now-playing-lcn"></span>
+                <img class="now-playing-logo" alt="" hidden>
+                <span class="now-playing-name"></span>
+            </div>
             <div id="lcn-typing">
                 <div id="lcn-typed"></div>
                 <div id="controls" data-translation-id="lcnTyping"></div>

@@ -64,7 +64,7 @@ DEFAULT_TARGET_JSON = os.path.join(PROJECT_ROOT, "channels", "it", "dtt", "natio
 
 # Explicit channel mappings between M3U names/LCNs and national.json
 KNOWN_MAPPINGS = {
-    "rai3": {"name": "Rai 3", "lcn": 103},
+    "rai3": {"name": "Rai 3", "lcn": 3},
     "k2": {"name": "K2", "lcn": 41},
     "frisbee": {"name": "Frisbee", "lcn": 44},
     "la7cinema": {"name": "LA7 Cinema", "lcn": 29},

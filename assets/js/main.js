@@ -315,6 +315,9 @@ let currentType = "",
     typingLCN = false,
     multipleChannelSelection = false,
     currentlyPlaying = "",
+    currentWatchingLcn = "",
+    currentWatchingName = "",
+    nowPlayingHideTimer = null,
     target = "";
 
 const player = videojs("tv", {
@@ -422,7 +425,79 @@ if (window.matchMedia("(max-width: 100vh)").matches) {
 document.head.appendChild(document.querySelector("#new-player-fix"));
 
 const overlays = document.querySelector("#overlays"),
-      nightAdultChannelsStyle = document.querySelector("#night-adult-channels");
+      nightAdultChannelsStyle = document.querySelector("#night-adult-channels"),
+      nowPlayingBadge = document.querySelector("#now-playing-badge"),
+      nowPlayingLcnEl = nowPlayingBadge?.querySelector(".now-playing-lcn"),
+      nowPlayingLogoEl = nowPlayingBadge?.querySelector(".now-playing-logo"),
+      nowPlayingNameEl = nowPlayingBadge?.querySelector(".now-playing-name");
+
+const showNowPlayingBadge = (autoHideMs = 4500) => {
+    if (!nowPlayingBadge || !currentWatchingName) return;
+    nowPlayingBadge.removeAttribute("hidden");
+    nowPlayingBadge.classList.add("visible");
+    if (nowPlayingHideTimer) clearTimeout(nowPlayingHideTimer);
+    if (autoHideMs > 0 && !player.paused()) {
+        nowPlayingHideTimer = setTimeout(() => {
+            if (!player.paused()) {
+                nowPlayingBadge.classList.remove("visible");
+            }
+        }, autoHideMs);
+    }
+};
+
+const updateNowPlayingUI = ({ lcn, name, logo }) => {
+    currentWatchingLcn = lcn != null ? String(lcn) : "";
+    currentWatchingName = name || "";
+    document.title = currentWatchingName ? `${currentWatchingName} · RebornZappr` : "RebornZappr";
+
+    if (nowPlayingBadge && currentWatchingName) {
+        if (nowPlayingLcnEl) nowPlayingLcnEl.textContent = currentWatchingLcn;
+        if (nowPlayingNameEl) nowPlayingNameEl.textContent = currentWatchingName;
+        if (nowPlayingLogoEl) {
+            if (logo) {
+                nowPlayingLogoEl.src = logo;
+                nowPlayingLogoEl.onerror = () => nowPlayingLogoEl.setAttribute("hidden", "");
+                nowPlayingLogoEl.removeAttribute("hidden");
+            } else {
+                nowPlayingLogoEl.setAttribute("hidden", "");
+                nowPlayingLogoEl.removeAttribute("src");
+            }
+        }
+        showNowPlayingBadge(5000);
+    }
+
+    // Keep list highlight synchronized with current channel
+    document.querySelectorAll(".channel.watching").forEach(el => el.classList.remove("watching"));
+    document.querySelectorAll(".channel").forEach(el => {
+        if (el.dataset.lcn === currentWatchingLcn && el.dataset.name === currentWatchingName) {
+            el.classList.add("watching");
+        }
+    });
+};
+
+const clearNowPlayingUI = () => {
+    currentWatchingLcn = "";
+    currentWatchingName = "";
+    document.title = "RebornZappr";
+    if (nowPlayingHideTimer) {
+        clearTimeout(nowPlayingHideTimer);
+        nowPlayingHideTimer = null;
+    }
+    if (nowPlayingBadge) {
+        nowPlayingBadge.classList.remove("visible");
+        nowPlayingBadge.setAttribute("hidden", "");
+    }
+};
+
+player.on("useractive", () => showNowPlayingBadge(4000));
+player.on("userinactive", () => {
+    if (nowPlayingBadge && !player.paused()) nowPlayingBadge.classList.remove("visible");
+});
+player.on("pause", () => showNowPlayingBadge(0));
+player.on("play", () => showNowPlayingBadge(3500));
+if (overlays) {
+    overlays.addEventListener("pointermove", () => showNowPlayingBadge(4000));
+}
 
 window.zappr.closeModal = () => {
     if (document.querySelector(".modal") != null) {
@@ -1015,6 +1090,7 @@ const loadStream = async ({ type, url, api = false, name, lcn, logo, fullLogo, r
 
 const loadChannel = async ({ type, url, api = false, name, lcn, logo, fullLogo, radio = false, http = false, license = false, licenseDetails = null, feed = false, isIptvOrg = false, fallbackType = null, fallbackURL = null, fallbackAPI = false, fallbackCSSFix = null, fallbackLicense = null, fallbackLicenseDetails = null, timeshift = 0 }) => {
     document.querySelector("#hide-player").media = "not all";
+    updateNowPlayingUI({ lcn, name, logo: logo || fullLogo });
     if (url.startsWith("zappr://")) {
         const parameter = url.split("/")[3];
         switch(url.split("/")[2]) {
@@ -1376,10 +1452,11 @@ const generateChannelHTML = (channel) => {
     const activeCategoryIdx = categoryIndexes.findLastIndex(category => channelIndex > category);
     const activeCategoryName = activeCategoryIdx > 0 && zappr.channels[categoryIndexes[activeCategoryIdx]] ? escapeHTML(zappr.channels[categoryIndexes[activeCategoryIdx]].categorySeparator) : "";
 
+    const isWatching = currentWatchingName !== "" && String(channel.lcn) === currentWatchingLcn && channel.name === currentWatchingName;
     return `
         ${channel.categorySeparator === undefined
             ? `${channel.hbbtv ? `<div class="hbbtv-container">` : ""}
-                <div class="${channel.hbbtvapp ? "hbbtv-app" : ""}${channel.url && channel.url.includes("pluto.tv") ? "pluto-channel" : ""} ${channel.hbbtvmosaic ? "hbbtv-enabler hbbtv-mosaic": "channel"} ${channel.adult === true ? "adult" : channel.adult === "night" ? "adult at-night" : ""}" data-name="${safeName}" data-lowercase-name="${safeLowerName}" data-logo="${escapeHTML(logoURL)}" data-full-logo="${escapeHTML(fullLogoURL)}" ${channel.iptvOrg ? `data-iptv-org="true"` : ""} ${channel.radio ? `data-radio="${channel.radio}"` : ""} ${channel.type != undefined && (!isGeoblocked || !channel.geoblock) ? `data-type="${escapeHTML(channel.type)}"` : ""} ${channel.type != undefined && typeof channel.geoblock === "object" && channel.geoblock && isGeoblocked ? `data-type="${escapeHTML(channel.geoblock.type)}"` : ""} ${channel.url != undefined && (!isGeoblocked || !channel.geoblock) ? `data-url="${escapeHTML(channel.url)}"` : ""} ${channel.url != undefined && typeof channel.geoblock === "object" && channel.geoblock && isGeoblocked ? `data-url="${escapeHTML(channel.geoblock.url)}"` : ""} data-lcn="${channel.lcn}" ${channel.seek != undefined ? `data-seek="${channel.seek}"` : ""} ${channel.disabled ? `disabled data-disabled="${channel.disabled}" title="${escapeHTML(returnErrorMessage(channel.disabled))}"` : ""} ${!channel.disabled && channel.http && isiOS ? `disabled data-disabled="http-ios"` : ""} ${!channel.disabled && channel.geoblock && isGeoblocked && typeof channel.geoblock === "boolean" ? `disabled data-disabled="geoblock" title="${escapeHTML(returnErrorMessage('geoblock'))}"` : ""} ${channel.api && (!isGeoblocked || !channel.geoblock) ? `data-api="${channel.api}"` : ""} ${typeof channel.geoblock === "object" && channel.geoblock && isGeoblocked && channel.geoblock.api != undefined ? `data-api="${channel.geoblock.api}"` : ""} ${channel.cssfix != undefined && (!isGeoblocked || !channel.geoblock) ? `data-cssfix="${channel.cssfix}"` : ""} ${channel.cssfix === undefined && typeof channel.geoblock === "object" && channel.geoblock.cssfix && isGeoblocked ? `data-cssfix="${channel.geoblock.cssfix}"` : ""} ${channel.http ? `data-http="true"` : ""} ${isGeoblocked && typeof channel.geoblock === "object" && channel.geoblock.license ? `data-license="${channel.geoblock.license}"` : channel.license != undefined ? `data-license="${channel.license}"` : ""} ${isGeoblocked && typeof channel.geoblock === "object" && channel.geoblock.licensedetails ? `data-license-details="${encodeURI(JSON.stringify(channel.geoblock.licensedetails))}"` : channel.licensedetails != undefined ? `data-license-details="${encodeURI(JSON.stringify(channel.licensedetails))}"` : ""} ${channel.feed ? `data-feed="${channel.feed}"` : ""} ${channel.fallback ? `data-fallback-type="${escapeHTML(channel.fallback.type)}" data-fallback-url="${escapeHTML(channel.fallback.url)}"` : ""} ${channel.fallback && channel.fallback.api ? `data-fallback-api="${channel.fallback.api}"` : ""} ${channel.fallback && channel.fallback.cssfix ? `data-fallback-cssfix="${channel.fallback.cssfix}"` : ""} ${channel.fallback && channel.fallback.license ? `data-fallback-license="${channel.fallback.license}"` : ""} ${channel.fallback && channel.fallback.licensedetails ? `data-fallback-license-details="${encodeURI(JSON.stringify(channel.fallback.licensedetails))}"` : ""} ${channel.epg ? `data-epg-source="${escapeHTML(channel.epg.source)}" data-epg-id="${escapeHTML(channel.epg.id)}"` : ""} ${channel.manualRestart ? `data-manual-restart-source="${channel.manualRestart.source}" data-manual-restart-id="${channel.manualRestart.id}"` : ""} ${channel.timeshift ? `data-timeshift="${channel.timeshift}"` : ""} ${activeCategoryName ? `data-category="${activeCategoryName}"` : ""}>
+                <div class="${channel.hbbtvapp ? "hbbtv-app" : ""}${channel.url && channel.url.includes("pluto.tv") ? "pluto-channel" : ""} ${channel.hbbtvmosaic ? "hbbtv-enabler hbbtv-mosaic": "channel"} ${isWatching ? "watching" : ""} ${channel.adult === true ? "adult" : channel.adult === "night" ? "adult at-night" : ""}" data-name="${safeName}" data-lowercase-name="${safeLowerName}" data-logo="${escapeHTML(logoURL)}" data-full-logo="${escapeHTML(fullLogoURL)}" ${channel.iptvOrg ? `data-iptv-org="true"` : ""} ${channel.radio ? `data-radio="${channel.radio}"` : ""} ${channel.type != undefined && (!isGeoblocked || !channel.geoblock) ? `data-type="${escapeHTML(channel.type)}"` : ""} ${channel.type != undefined && typeof channel.geoblock === "object" && channel.geoblock && isGeoblocked ? `data-type="${escapeHTML(channel.geoblock.type)}"` : ""} ${channel.url != undefined && (!isGeoblocked || !channel.geoblock) ? `data-url="${escapeHTML(channel.url)}"` : ""} ${channel.url != undefined && typeof channel.geoblock === "object" && channel.geoblock && isGeoblocked ? `data-url="${escapeHTML(channel.geoblock.url)}"` : ""} data-lcn="${channel.lcn}" ${channel.seek != undefined ? `data-seek="${channel.seek}"` : ""} ${channel.disabled ? `disabled data-disabled="${channel.disabled}" title="${escapeHTML(returnErrorMessage(channel.disabled))}"` : ""} ${!channel.disabled && channel.http && isiOS ? `disabled data-disabled="http-ios"` : ""} ${!channel.disabled && channel.geoblock && isGeoblocked && typeof channel.geoblock === "boolean" ? `disabled data-disabled="geoblock" title="${escapeHTML(returnErrorMessage('geoblock'))}"` : ""} ${channel.api && (!isGeoblocked || !channel.geoblock) ? `data-api="${channel.api}"` : ""} ${typeof channel.geoblock === "object" && channel.geoblock && isGeoblocked && channel.geoblock.api != undefined ? `data-api="${channel.geoblock.api}"` : ""} ${channel.cssfix != undefined && (!isGeoblocked || !channel.geoblock) ? `data-cssfix="${channel.cssfix}"` : ""} ${channel.cssfix === undefined && typeof channel.geoblock === "object" && channel.geoblock.cssfix && isGeoblocked ? `data-cssfix="${channel.geoblock.cssfix}"` : ""} ${channel.http ? `data-http="true"` : ""} ${isGeoblocked && typeof channel.geoblock === "object" && channel.geoblock.license ? `data-license="${channel.geoblock.license}"` : channel.license != undefined ? `data-license="${channel.license}"` : ""} ${isGeoblocked && typeof channel.geoblock === "object" && channel.geoblock.licensedetails ? `data-license-details="${encodeURI(JSON.stringify(channel.geoblock.licensedetails))}"` : channel.licensedetails != undefined ? `data-license-details="${encodeURI(JSON.stringify(channel.licensedetails))}"` : ""} ${channel.feed ? `data-feed="${channel.feed}"` : ""} ${channel.fallback ? `data-fallback-type="${escapeHTML(channel.fallback.type)}" data-fallback-url="${escapeHTML(channel.fallback.url)}"` : ""} ${channel.fallback && channel.fallback.api ? `data-fallback-api="${channel.fallback.api}"` : ""} ${channel.fallback && channel.fallback.cssfix ? `data-fallback-cssfix="${channel.fallback.cssfix}"` : ""} ${channel.fallback && channel.fallback.license ? `data-fallback-license="${channel.fallback.license}"` : ""} ${channel.fallback && channel.fallback.licensedetails ? `data-fallback-license-details="${encodeURI(JSON.stringify(channel.fallback.licensedetails))}"` : ""} ${channel.epg ? `data-epg-source="${escapeHTML(channel.epg.source)}" data-epg-id="${escapeHTML(channel.epg.id)}"` : ""} ${channel.manualRestart ? `data-manual-restart-source="${channel.manualRestart.source}" data-manual-restart-id="${channel.manualRestart.id}"` : ""} ${channel.timeshift ? `data-timeshift="${channel.timeshift}"` : ""} ${activeCategoryName ? `data-category="${activeCategoryName}"` : ""}>
                     <div class="channel-info">
                         <div class="lcn">${channel.lcn}</div>
                         <img class="logo${isExternalLogo(logoRaw) ? " fast-logo" : ""}${logoRaw.includes("tvpnlogopeu.samsungcloud.tv") ? " samsung-logo" : ""}" src="${escapeHTML(logoURL)}" ${crossOriginAttr} loading="lazy" onerror="this.onerror=null;this.src='${DEFAULT_LOGO}';" style="--ratio: ${logoRatio};">
@@ -2796,6 +2873,7 @@ const switchCountry = async (newCountry) => {
     document.querySelector("#channels").style.display = "block";
     document.querySelector("#channels-column").classList.remove("epg-visible", "epg-expanded", "search-visible");
     currentlyPlaying = "";
+    clearNowPlayingUI();
 
     await fetchCountryData(newCountry, localStorage.getItem("region"));
     const newHeights = computeChannelHeights(zappr.channels);
@@ -2835,6 +2913,7 @@ const switchRegion = async (newRegion) => {
     document.querySelector("#channels").style.display = "block";
     document.querySelector("#channels-column").classList.remove("epg-visible", "epg-expanded", "search-visible");
     currentlyPlaying = "";
+    clearNowPlayingUI();
 
     await fetchCountryData(selectedCountry, selectedRegion);
     const newHeights = computeChannelHeights(zappr.channels);
